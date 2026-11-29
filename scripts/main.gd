@@ -12,6 +12,7 @@ const PackTreesScript := preload("res://scripts/pack_trees.gd")
 const TerrainMaterial := preload("res://scripts/terrain_material.gd")
 const WaterBuilderScript := preload("res://scripts/water_builder.gd")
 const KingdomsScript := preload("res://scripts/kingdoms.gd")
+const HudScript := preload("res://scripts/hud.gd")
 
 const WORLD_SIZE := WorldMapScript.WORLD_SIZE   # metros por lado (2000 = 2 x 2 km)
 const CELL_STEP := 4.0      # metros por cuadro del terreno (más chico = más detalle y más lento)
@@ -41,12 +42,6 @@ var water_info := {}                   # lo que devuelve WaterBuilder.build (rí
 var _day_night
 var _player
 var _harvest_root: Node3D
-var _clock_label: Label
-var _inv_label: Label
-var _target_label: Label
-var _build_label: Label
-var _msg_box: VBoxContainer
-var _slot_styles := {}   # estilo de cada casilla de herramienta, para marcar la activa
 
 
 func _ready() -> void:
@@ -88,12 +83,13 @@ func _ready() -> void:
 	buildings.name = "Buildings"
 	add_child(buildings)
 	_player.setup_building(self, buildings)
-	_build_hud()
+	# HUD con la mochila (iconos, casilleros y barra de herramientas): ver scripts/hud.gd
+	var hud = HudScript.new()
+	hud.name = "Hud"
+	add_child(hud)
+	hud.setup(_player, _day_night)
 	randomize()
 
-
-func _process(_delta: float) -> void:
-	_clock_label.text = "Día %d  ·  %s" % [_day_night.day, _day_night.get_clock_text()]
 
 
 # ---------------------------------------------------------------- terreno
@@ -728,188 +724,3 @@ func _spawn_player() -> void:
 	_player.name = "Player"
 	_player.position = Vector3(0.0, height_at(0.0, 0.0) + 2.0, 0.0)
 	add_child(_player)
-
-
-func _build_hud() -> void:
-	var layer := CanvasLayer.new()
-	add_child(layer)
-
-	_clock_label = _make_label(Vector2(16, 12), 24)
-	layer.add_child(_clock_label)
-
-	var help := _make_label(Vector2(16, 48), 15)
-	help.text = "WASD moverte  ·  Shift correr  ·  Espacio saltar  ·  Clic izquierdo golpear  ·  1 / 2 / 3 cambiar herramienta (3 = martillo, para construir)  ·  E usar  ·  Esc soltar el mouse"
-	layer.add_child(help)
-
-	# Mira en el centro de la pantalla
-	var dot := ColorRect.new()
-	dot.color = Color(1.0, 1.0, 1.0, 0.8)
-	dot.anchor_left = 0.5
-	dot.anchor_right = 0.5
-	dot.anchor_top = 0.5
-	dot.anchor_bottom = 0.5
-	dot.offset_left = -2.0
-	dot.offset_right = 2.0
-	dot.offset_top = -2.0
-	dot.offset_bottom = 2.0
-	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(dot)
-
-	# Qué estás apuntando ("Talar árbol", "Picar roca")
-	_target_label = _make_label(Vector2.ZERO, 18)
-	_target_label.anchor_left = 0.5
-	_target_label.anchor_right = 0.5
-	_target_label.anchor_top = 0.5
-	_target_label.anchor_bottom = 0.5
-	_target_label.offset_left = -300.0
-	_target_label.offset_right = 300.0
-	_target_label.offset_top = 16.0
-	_target_label.offset_bottom = 44.0
-	_target_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	layer.add_child(_target_label)
-
-	# Qué pieza estás por construir (solo con el martillo)
-	_build_label = _make_label(Vector2.ZERO, 17)
-	_build_label.anchor_left = 0.5
-	_build_label.anchor_right = 0.5
-	_build_label.anchor_top = 1.0
-	_build_label.anchor_bottom = 1.0
-	_build_label.offset_left = -420.0
-	_build_label.offset_right = 420.0
-	_build_label.offset_top = -120.0
-	_build_label.offset_bottom = -64.0
-	_build_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	layer.add_child(_build_label)
-
-	# Avisos tipo "+1 Tronco"
-	_msg_box = VBoxContainer.new()
-	_msg_box.anchor_left = 0.5
-	_msg_box.anchor_right = 0.5
-	_msg_box.anchor_top = 0.72
-	_msg_box.anchor_bottom = 0.72
-	_msg_box.offset_left = -120.0
-	_msg_box.offset_right = 120.0
-	_msg_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_msg_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(_msg_box)
-
-	# Mochila, abajo a la izquierda
-	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.05, 0.04, 0.55)
-	style.set_corner_radius_all(6)
-	style.content_margin_left = 14.0
-	style.content_margin_right = 14.0
-	style.content_margin_top = 10.0
-	style.content_margin_bottom = 10.0
-	panel.add_theme_stylebox_override("panel", style)
-	panel.anchor_left = 0.0
-	panel.anchor_right = 0.0
-	panel.anchor_top = 1.0
-	panel.anchor_bottom = 1.0
-	panel.offset_left = 16.0
-	panel.offset_bottom = -16.0
-	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(panel)
-	_inv_label = _make_label(Vector2.ZERO, 18)
-	panel.add_child(_inv_label)
-
-	# Herramientas, abajo al centro
-	var bar := HBoxContainer.new()
-	bar.anchor_left = 0.5
-	bar.anchor_right = 0.5
-	bar.anchor_top = 1.0
-	bar.anchor_bottom = 1.0
-	bar.offset_left = -200.0
-	bar.offset_right = 200.0
-	bar.offset_bottom = -16.0
-	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bar.alignment = BoxContainer.ALIGNMENT_CENTER
-	bar.add_theme_constant_override("separation", 8)
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(bar)
-	for entry in [["axe", "1  Hacha"], ["pickaxe", "2  Pico"], ["hammer", "3  Martillo"]]:
-		var slot := PanelContainer.new()
-		var slot_style := StyleBoxFlat.new()
-		slot_style.bg_color = Color(0.05, 0.05, 0.04, 0.55)
-		slot_style.set_corner_radius_all(6)
-		slot_style.set_border_width_all(2)
-		slot_style.content_margin_left = 14.0
-		slot_style.content_margin_right = 14.0
-		slot_style.content_margin_top = 8.0
-		slot_style.content_margin_bottom = 8.0
-		slot.add_theme_stylebox_override("panel", slot_style)
-		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var slot_label := _make_label(Vector2.ZERO, 17)
-		slot_label.text = entry[1]
-		slot.add_child(slot_label)
-		bar.add_child(slot)
-		_slot_styles[entry[0]] = slot_style
-
-	_player.target_changed.connect(_on_target_changed)
-	_player.collected.connect(_on_collected)
-	_player.tool_changed.connect(_refresh_hotbar)
-	_player.builder.notice.connect(_show_message)
-	_player.builder.info_changed.connect(func(t: String): _build_label.text = t)
-	_refresh_hotbar(_player.current_tool)
-	_player.inventory.changed.connect(_refresh_inventory)
-	_refresh_inventory()
-
-
-func _refresh_hotbar(active: String) -> void:
-	for id in _slot_styles:
-		var style: StyleBoxFlat = _slot_styles[id]
-		style.border_color = Color(1.0, 0.82, 0.40, 1.0) if id == active else Color(1.0, 1.0, 1.0, 0.12)
-
-
-func _on_target_changed(text: String) -> void:
-	if text == "":
-		_target_label.text = ""
-		return
-	# La primera línea es la acción del clic; las siguientes (por ejemplo "[E] Abrir") van tal cual.
-	# Las líneas que empiezan con "@" se muestran tal cual.
-	var lines := text.split("\n")
-	for i in lines.size():
-		if lines[i].begins_with("@"):
-			lines[i] = lines[i].substr(1)
-		elif i == 0 and lines[i] != "":
-			lines[i] = "Clic izquierdo: " + lines[i]
-	_target_label.text = "\n".join(lines).strip_edges()
-
-
-func _on_collected(item: String, amount: int) -> void:
-	_show_message("+%d %s" % [amount, item])
-
-
-func _show_message(text: String) -> void:
-	var label := _make_label(Vector2.ZERO, 20)
-	label.text = text
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_msg_box.add_child(label)
-	var tw := label.create_tween()
-	tw.tween_interval(0.9)
-	tw.tween_property(label, "modulate:a", 0.0, 0.6)
-	tw.tween_callback(label.queue_free)
-
-
-func _refresh_inventory() -> void:
-	var items: Dictionary = _player.inventory.items
-	var lines := PackedStringArray(["MOCHILA"])
-	if items.is_empty():
-		lines.append("vacía")
-	else:
-		for item in items:
-			lines.append("%s  ×%d" % [item, items[item]])
-	_inv_label.text = "\n".join(lines)
-
-
-func _make_label(pos: Vector2, size: int) -> Label:
-	var label := Label.new()
-	label.position = pos
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", Color(0.95, 0.92, 0.82))
-	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
-	label.add_theme_constant_override("outline_size", 5)
-	return label
