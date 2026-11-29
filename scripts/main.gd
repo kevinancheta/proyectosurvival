@@ -7,15 +7,18 @@ const DayNightScript := preload("res://scripts/day_night.gd")
 const TreeFactory := preload("res://scripts/tree_factory.gd")
 const HarvestableScript := preload("res://scripts/harvestable.gd")
 const SettlementsScript := preload("res://scripts/settlements.gd")
+const WorldMapScript := preload("res://scripts/world_map.gd")
+const PackTreesScript := preload("res://scripts/pack_trees.gd")
 
-const WORLD_SIZE := 500.0   # metros por lado
-const GRID := 200           # cuadros por lado (más cuadros = terreno más detallado)
-const HILL_HEIGHT := 14.0   # altura de las colinas en metros
-const TREE_COUNT := 600
-const BUSH_COUNT := 350
-const ROCK_COUNT := 200
-const GRASS_COUNT := 9000   # matas de pasto repartidas por el mapa
-const CLEARING_RADIUS := 25.0  # claro plano donde aparece el jugador
+const WORLD_SIZE := WorldMapScript.WORLD_SIZE   # metros por lado (2000 = 2 x 2 km)
+const CELL_STEP := 4.0      # metros por cuadro del terreno (más chico = más detalle y más lento)
+const CHUNK_CELLS := 25     # cuadros por lado de cada chunk (25 x 4 m = 100 m)
+const TREE_COUNT := 3200
+const VEG_CELL := 128.0      # los árboles realistas se agrupan en celdas de este tamaño (para los niveles de detalle)
+const BUSH_COUNT := 1500
+const ROCK_COUNT := 900
+const GRASS_COUNT := 30000  # matas de pasto en la zona central (ver _scatter_grass)
+const CLEARING_RADIUS := WorldMapScript.CLEARING_RADIUS  # claro plano donde aparece el jugador
 
 const TREE_HITS := 6        # golpes para talar un árbol
 const ROCK_HITS := 4        # golpes para romper una roca
@@ -23,9 +26,10 @@ const ROCK_DROPS := 2       # piedras extra al romperla (cada golpe ya suelta un
 # Troncos que suelta cada tipo de árbol: 3 pinos, 2 robles, 1 seco.
 const TREE_DROPS := [3, 3, 3, 4, 4, 2]
 
-var _terrain_noise := FastNoiseLite.new()
 var _forest_noise := FastNoiseLite.new()
 var _color_noise := FastNoiseLite.new()
+var _heights := PackedFloat32Array()   # altura del terreno en cada vértice de la grilla
+var _grid_n := 0                       # vértices por lado de la grilla
 var _site_heights: Array[float] = []   # altura plana de cada zona de Settlements.SITES
 var settlement_info := {}              # lo que devuelve Settlements.build (casas, castillo, etc.)
 var _day_night
@@ -40,19 +44,18 @@ var _slot_styles := {}   # estilo de cada casilla de herramienta, para marcar la
 
 
 func _ready() -> void:
-	randomize()
-	_terrain_noise.seed = randi()
-	_terrain_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	_terrain_noise.frequency = 0.006
-	_terrain_noise.fractal_octaves = 4
-
-	_forest_noise.seed = randi()
+	# El mundo es fijo: la misma semilla en cada partida (y en cada cliente del futuro servidor).
+	# El azar del juego (golpes, caídas) se reactiva al final con randomize().
+	seed(WorldMapScript.SEED)
+	_forest_noise.seed = WorldMapScript.SEED + 10
 	_forest_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_forest_noise.frequency = 0.012
 
-	_color_noise.seed = randi()
+	_color_noise.seed = WorldMapScript.SEED + 11
 	_color_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_color_noise.frequency = 0.02
+
+	_grid_n = int(WORLD_SIZE / CELL_STEP) + 1
 
 	# Altura plana de la aldea y del castillo (el castillo va sobre una loma).
 	for s in SettlementsScript.SITES:
@@ -66,7 +69,10 @@ func _ready() -> void:
 	_harvest_root.name = "Harvestables"
 	add_child(_harvest_root)
 
+	_bake_heights()
 	_build_terrain()
+	_build_sea()
+	_build_boundary()
 	settlement_info = SettlementsScript.build(self, self)
 	_scatter_nature()
 	_scatter_grass()
@@ -76,6 +82,7 @@ func _ready() -> void:
 	add_child(buildings)
 	_player.setup_building(self, buildings)
 	_build_hud()
+	randomize()
 
 
 func _process(_delta: float) -> void:
@@ -84,8 +91,30 @@ func _process(_delta: float) -> void:
 
 # ---------------------------------------------------------------- terreno
 
-## Altura del terreno en un punto (x, z). Se usa para el relieve y para ubicar objetos.
+## Altura del terreno en un punto (x, z). Lee la grilla ya calculada con la misma triangulación
+## que la malla, así que coincide exactamente con lo que se ve y con lo que se pisa.
 func height_at(x: float, z: float) -> float:
+	if _heights.is_empty():
+		return _compute_height(x, z)
+	var half := WORLD_SIZE / 2.0
+	var n := _grid_n
+	var fx := clampf((x + half) / CELL_STEP, 0.0, float(n - 1) - 0.0001)
+	var fz := clampf((z + half) / CELL_STEP, 0.0, float(n - 1) - 0.0001)
+	var i := int(fx)
+	var j := int(fz)
+	var u := fx - float(i)
+	var v := fz - float(j)
+	var ha := _heights[j * n + i]
+	var hb := _heights[j * n + i + 1]
+	var hc := _heights[(j + 1) * n + i + 1]
+	var hd := _heights[(j + 1) * n + i]
+	if v <= u:
+		return ha + u * (hb - ha) + v * (hc - hb)
+	return ha + u * (hc - hd) + v * (hd - ha)
+
+
+## Terreno natural más las zonas aplanadas para la aldea y el castillo (sin leer la grilla).
+func _compute_height(x: float, z: float) -> float:
 	var h := base_height_at(x, z)
 	var p := Vector2(x, z)
 	for i in SettlementsScript.SITES.size():
@@ -97,16 +126,19 @@ func height_at(x: float, z: float) -> float:
 	return h
 
 
-## El terreno natural, sin aplanar para las construcciones.
+## El terreno natural, sin aplanar para las construcciones (lo define WorldMap).
 func base_height_at(x: float, z: float) -> float:
+	return WorldMapScript.height(x, z)
+
+
+func _bake_heights() -> void:
+	var n := _grid_n
 	var half := WORLD_SIZE / 2.0
-	var h := _terrain_noise.get_noise_2d(x, z) * HILL_HEIGHT
-	# Claro plano en el centro, para que el jugador no aparezca dentro de una colina.
-	h *= smoothstep(CLEARING_RADIUS, CLEARING_RADIUS + 45.0, Vector2(x, z).length())
-	# Montañas muy empinadas en el borde: son la pared del mapa.
-	var edge := maxf(absf(x), absf(z))
-	h += smoothstep(half - 40.0, half, edge) * 90.0
-	return h
+	_heights.resize(n * n)
+	for j in n:
+		var z := -half + j * CELL_STEP
+		for i in n:
+			_heights[j * n + i] = _compute_height(-half + i * CELL_STEP, z)
 
 
 func normal_at(x: float, z: float) -> Vector3:
@@ -119,42 +151,98 @@ func normal_at(x: float, z: float) -> Vector3:
 
 
 func _build_terrain() -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var step := WORLD_SIZE / GRID
-	var half := WORLD_SIZE / 2.0
-
-	for i in GRID:
-		for j in GRID:
-			var x0 := -half + i * step
-			var z0 := -half + j * step
-			var x1 := x0 + step
-			var z1 := z0 + step
-			var a := Vector3(x0, height_at(x0, z0), z0)
-			var b := Vector3(x1, height_at(x1, z0), z0)
-			var c := Vector3(x1, height_at(x1, z1), z1)
-			var d := Vector3(x0, height_at(x0, z1), z1)
-			_add_triangle(st, a, b, c)
-			_add_triangle(st, a, c, d)
-
-	var mesh := st.commit()
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
 	mat.roughness = 1.0
-	mesh.surface_set_material(0, mat)
 
-	var terrain := MeshInstance3D.new()
+	var terrain := Node3D.new()
 	terrain.name = "Terrain"
-	terrain.mesh = mesh
 	add_child(terrain)
-	terrain.create_trimesh_collision()
+	var chunks := int(WORLD_SIZE / CELL_STEP) / CHUNK_CELLS
+	var color_cache := {}   # color del suelo por bloque de 4 x 4 cuadros (varía muy despacio)
+	for cz in chunks:
+		for cx in chunks:
+			_build_chunk(terrain, cx, cz, mat, color_cache)
 
 
-func _add_triangle(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
+## Un chunk de CHUNK_CELLS x CHUNK_CELLS cuadros, con su propia malla y colisión.
+func _build_chunk(parent: Node3D, cx: int, cz: int, mat: Material, color_cache: Dictionary) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := _grid_n
+	var half := WORLD_SIZE / 2.0
+	for cj in CHUNK_CELLS:
+		for ci in CHUNK_CELLS:
+			var i := cx * CHUNK_CELLS + ci
+			var j := cz * CHUNK_CELLS + cj
+			var x0 := -half + i * CELL_STEP
+			var z0 := -half + j * CELL_STEP
+			var x1 := x0 + CELL_STEP
+			var z1 := z0 + CELL_STEP
+			var a := Vector3(x0, _heights[j * n + i], z0)
+			var b := Vector3(x1, _heights[j * n + i + 1], z0)
+			var c := Vector3(x1, _heights[(j + 1) * n + i + 1], z1)
+			var d := Vector3(x0, _heights[(j + 1) * n + i], z1)
+			var key := Vector2i(i / 4, j / 4)
+			if not color_cache.has(key):
+				color_cache[key] = WorldMapScript.blend_color(Vector2(x0 + CELL_STEP * 2.0, z0 + CELL_STEP * 2.0))
+			var base_col: Color = color_cache[key]
+			_add_triangle(st, a, b, c, base_col)
+			_add_triangle(st, a, c, d, base_col)
+	var mesh := st.commit()
+	mesh.surface_set_material(0, mat)
+	var mi := MeshInstance3D.new()
+	mi.name = "Chunk_%d_%d" % [cx, cz]
+	mi.mesh = mesh
+	parent.add_child(mi)
+	mi.create_trimesh_collision()
+
+
+## Mar del sur: un plano al nivel del mar que cubre la costa (no tiene colisión).
+func _build_sea() -> void:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(WORLD_SIZE + 600.0, 800.0)
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.10, 0.27, 0.36, 0.80)
+	mat.roughness = 0.12
+	mat.metallic = 0.2
+	var sea := MeshInstance3D.new()
+	sea.name = "Sea"
+	sea.mesh = plane
+	sea.position = Vector3(0.0, WorldMapScript.SEA_LEVEL, 600.0 + 400.0)
+	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sea)
+
+
+## Paredes invisibles en el borde del mundo (la cordillera ya lo cierra casi todo; el mar no).
+func _build_boundary() -> void:
+	var half := WORLD_SIZE / 2.0
+	var thick := 20.0
+	var tall := 600.0
+	var specs := [
+		["North", Vector3(0.0, 0.0, -half - thick * 0.5), Vector3(WORLD_SIZE + thick * 2.0, tall, thick)],
+		["South", Vector3(0.0, 0.0, half + thick * 0.5), Vector3(WORLD_SIZE + thick * 2.0, tall, thick)],
+		["West", Vector3(-half - thick * 0.5, 0.0, 0.0), Vector3(thick, tall, WORLD_SIZE)],
+		["East", Vector3(half + thick * 0.5, 0.0, 0.0), Vector3(thick, tall, WORLD_SIZE)],
+	]
+	for sp in specs:
+		var body := StaticBody3D.new()
+		body.name = "Border" + str(sp[0])
+		body.position = sp[1]
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = sp[2]
+		cs.shape = box
+		body.add_child(cs)
+		add_child(body)
+
+
+func _add_triangle(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, base_col: Color) -> void:
 	# Cada triángulo con su propia normal: da el look "low-poly" facetado.
 	var n := (c - a).cross(b - a).normalized()
-	var color := _terrain_color((a.x + b.x + c.x) / 3.0, (a.z + b.z + c.z) / 3.0, (a.y + b.y + c.y) / 3.0, n) \
+	var color := _terrain_color((a.x + b.x + c.x) / 3.0, (a.z + b.z + c.z) / 3.0, (a.y + b.y + c.y) / 3.0, n, base_col) \
 		.darkened(randf() * 0.07)
 	var verts: Array[Vector3] = [a, b, c]
 	for v in verts:
@@ -163,21 +251,31 @@ func _add_triangle(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
 		st.add_vertex(v)
 
 
-## Color del terreno en un punto: pasto con manchas, caminos de tierra y roca en las pendientes.
-func _terrain_color(x: float, z: float, h: float, n: Vector3) -> Color:
+## Color del terreno en un punto. base_col es el color del suelo de la región; encima van las manchas,
+## los caminos de tierra, la roca de las pendientes y las montañas, la nieve y la arena de la playa.
+func _terrain_color(x: float, z: float, h: float, n: Vector3, base_col: Color) -> Color:
 	var patch := _color_noise.get_noise_2d(x, z)   # -1..1, manchas grandes
-	var grass := Color(0.30, 0.40, 0.17).lerp(Color(0.43, 0.46, 0.20), clampf(patch * 0.5 + 0.5, 0.0, 1.0))
-	grass = grass.lerp(Color(0.22, 0.32, 0.14), clampf(-patch, 0.0, 1.0) * 0.45)   # zonas de musgo
+	var grass := base_col.lerp(base_col.lightened(0.18), clampf(patch * 0.5 + 0.5, 0.0, 1.0))
+	grass = grass.lerp(base_col.darkened(0.25), clampf(-patch, 0.0, 1.0) * 0.45)   # zonas de musgo
 	var col := grass
-	# Caminos de tierra, con el borde irregular
-	var rd := SettlementsScript.road_distance(x, z) - _color_noise.get_noise_2d(x * 3.0, z * 3.0) * 0.9
-	var road := 1.0 - smoothstep(1.8, 3.4, rd)
-	if road > 0.0:
-		col = col.lerp(Color(0.40, 0.31, 0.20).lerp(Color(0.47, 0.38, 0.26), patch * 0.5 + 0.5), road)
+	# Caminos de tierra, con el borde irregular (solo cerca de la red de caminos)
+	if x > -12.0 and x < 140.0 and z > -125.0 and z < 50.0:
+		var rd := SettlementsScript.road_distance(x, z) - _color_noise.get_noise_2d(x * 3.0, z * 3.0) * 0.9
+		var road := 1.0 - smoothstep(1.8, 3.4, rd)
+		if road > 0.0:
+			col = col.lerp(Color(0.40, 0.31, 0.20).lerp(Color(0.47, 0.38, 0.26), patch * 0.5 + 0.5), road)
+	# Playa: arena en la franja de costa y bajo el agua
+	if z > 500.0:
+		var coast := WorldMapScript.coast_start(x)
+		var sand := smoothstep(coast - 150.0, coast - 60.0, z) * (1.0 - smoothstep(WorldMapScript.SEA_LEVEL + 3.0, WorldMapScript.SEA_LEVEL + 7.0, h))
+		col = col.lerp(Color(0.74, 0.67, 0.48).lerp(Color(0.60, 0.55, 0.42), clampf(-patch, 0.0, 1.0)), sand)
 	# Pendientes: roca
 	col = col.lerp(Color(0.42, 0.39, 0.35), 1.0 - smoothstep(0.70, 0.88, n.y))
-	# Alturas grandes (las montañas del borde): piedra gris
-	col = col.lerp(Color(0.46, 0.44, 0.41), smoothstep(7.0, 14.0, h))
+	# Alturas grandes (las montañas): piedra gris
+	col = col.lerp(Color(0.46, 0.44, 0.41), smoothstep(55.0, 100.0, h))
+	# Nieve en las cumbres, sobre todo en lo llano
+	var snow_line := WorldMapScript.SNOW_LINE + _color_noise.get_noise_2d(x * 2.0, z * 2.0) * 9.0
+	col = col.lerp(Color(0.93, 0.95, 0.98), smoothstep(snow_line, snow_line + 12.0, h) * smoothstep(0.55, 0.8, n.y))
 	return col
 
 
@@ -196,6 +294,14 @@ func _scatter_nature() -> void:
 	for i in 2:
 		meshes.append(TreeFactory.make_sapling(randi()))   # árboles finos: dan palos
 
+	# Árboles realistas del pack (assets/trees). Reemplazan a los pinos y robles hechos por código (tipos 0-4);
+	# si faltan los archivos, quedan los de código. El seco y los finos siguen siendo los de siempre.
+	var pack: Array = []
+	if PackTreesScript.available():
+		pack = PackTreesScript.load_all()
+		for i in pack.size():
+			meshes[i] = pack[i]["lods"][0]
+
 	var xforms: Array = []
 	var tints: Array = []
 	for i in meshes.size():
@@ -213,6 +319,13 @@ func _scatter_nature() -> void:
 	sapling_shape.radius = 0.3
 	sapling_shape.height = 3.0
 
+	var pack_shapes: Array = []   # colisión del tronco de cada árbol del pack
+	for i in pack.size():
+		var ps := CylinderShape3D.new()
+		ps.radius = float(pack[i]["trunk_radius"])
+		ps.height = 6.0
+		pack_shapes.append(ps)
+
 	var tree_records: Array = []   # uno por árbol: qué forma es, cuál instancia, dónde
 	var placed := 0
 	var attempts := 0
@@ -222,20 +335,23 @@ func _scatter_nature() -> void:
 		var z := randf_range(-limit, limit)
 		if Vector2(x, z).length() < CLEARING_RADIUS or SettlementsScript.blocked(x, z, 3.0):
 			continue
+		var y := height_at(x, z)
+		# Cuánto bosque hay depende de la región, la altura y la cercanía al mar.
+		if randf() > WorldMapScript.tree_density(x, z, y):
+			continue
 		# Bosques densos donde el ruido es alto, claros donde es bajo.
 		if _forest_noise.get_noise_2d(x, z) < -0.15 and randf() > 0.15:
 			continue
-		if normal_at(x, z).y < 0.85 or height_at(x, z) > 10.0:
+		if normal_at(x, z).y < 0.82:
 			continue
 
-		var y := height_at(x, z)
-		var roll := randf()
+		var mix := WorldMapScript.tree_mix(x, z)   # (robles, secos) según la región
 		var kind := randi() % 3        # pinos
 		var shape := pine_shape
-		if roll < 0.04:
+		if randf() < mix.y:
 			kind = 5                   # árbol seco
-		elif y < 2.5 and roll < 0.55:
-			kind = 3 + randi() % 2     # robles en las partes bajas
+		elif randf() < mix.x:
+			kind = 3 + randi() % 2     # robles
 			shape = oak_shape
 
 		if kind != 5 and randf() < 0.22:
@@ -243,6 +359,9 @@ func _scatter_nature() -> void:
 			shape = sapling_shape
 
 		var s := randf_range(0.8, 1.5)
+		if not pack.is_empty() and kind < 5:
+			s = randf_range(0.75, 1.3) * float(pack[kind]["scale"])
+			shape = pack_shapes[kind]
 		var basis := Basis(Vector3.UP, randf() * TAU) \
 			* Basis(Vector3.RIGHT, randf_range(-0.05, 0.05)) \
 			* Basis(Vector3.BACK, randf_range(-0.05, 0.05)) \
@@ -260,10 +379,15 @@ func _scatter_nature() -> void:
 	var tree_mat := TreeFactory.make_material()
 	var tree_mms: Array = []
 	for i in meshes.size():
+		if not pack.is_empty() and i < 5:
+			tree_mms.append(null)    # los del pack se dibujan por celdas con niveles de detalle (abajo)
+			continue
 		tree_mms.append(_add_multimesh(meshes[i], tree_mat, xforms[i], tints[i]))
+	var lod_info: Array = _build_tree_lods(pack, tree_records) if not pack.is_empty() else []
 
 	# Cada árbol se vuelve algo que se puede talar.
-	for r in tree_records:
+	for ri in tree_records.size():
+		var r: Dictionary = tree_records[ri]
 		var k: int = r["kind"]
 		var shape: CylinderShape3D = r["shape"]
 		var t: Transform3D = r["xf"]
@@ -284,6 +408,12 @@ func _scatter_nature() -> void:
 		h.mesh = meshes[k]
 		h.material = tree_mat
 		h.tint = r["tint"]
+		if not lod_info.is_empty() and lod_info[ri] != null:
+			var refs: Array = lod_info[ri]
+			h.mm = refs[0][0]
+			h.index = refs[0][1]
+			h.lod_refs = refs.slice(1)
+			h.material = null        # el árbol que cae usa los materiales del propio modelo
 		h.position = t.origin
 		var cs := CollisionShape3D.new()
 		cs.shape = shape
@@ -306,7 +436,10 @@ func _scatter_nature() -> void:
 			continue
 		if _forest_noise.get_noise_2d(x, z) < -0.25:
 			continue
-		if normal_at(x, z).y < 0.85 or height_at(x, z) > 10.0:
+		var by := height_at(x, z)
+		if randf() > clampf(WorldMapScript.tree_density(x, z, by) * 1.1 + 0.04, 0.0, 1.0):
+			continue
+		if normal_at(x, z).y < 0.85:
 			continue
 		var k := randi() % 2
 		var s := randf_range(0.8, 1.6)
@@ -355,13 +488,15 @@ func _scatter_nature() -> void:
 		if Vector2(x, z).length() < CLEARING_RADIUS * 0.6 or SettlementsScript.blocked(x, z, 2.0):
 			continue
 		var y := height_at(x, z)
+		if randf() > WorldMapScript.rock_density(x, z, y):
+			continue
 		var sx := randf_range(0.8, 2.4)
 		var sy := randf_range(0.6, 1.5)
 		var sz := randf_range(0.8, 2.4)
 		var basis := Basis(Vector3.UP, randf() * TAU) * Basis.from_scale(Vector3(sx, sy, sz))
 		rock_xf.append(Transform3D(basis, Vector3(x, y + sy * 0.3, z)))
 		rock_radius.append(maxf(sx, sz) * 0.85)
-		var is_ore := randf() < 0.22   # roca con mineral: más oscura y rojiza
+		var is_ore := randf() < WorldMapScript.ore_chance(x, z)   # roca con mineral: más oscura y rojiza
 		rock_ore.append(is_ore)
 		var g := randf_range(0.92, 1.05)
 		rock_color.append(Color(0.40 * g, 0.27 * g, 0.24 * g) if is_ore else Color(0.48 * g, 0.47 * g, 0.46 * g))
@@ -398,21 +533,85 @@ func _scatter_nature() -> void:
 		_harvest_root.add_child(h)
 
 
+## Dibuja los árboles del pack en celdas de VEG_CELL metros. Cada celda y tipo de árbol lleva un MultiMesh por
+## nivel de detalle (cerca / medio / lejos / billboard) y el motor muestra el que corresponde según la distancia.
+## Devuelve, por cada registro de árbol, la lista [[MultiMesh, índice], ...] (null si no es del pack).
+func _build_tree_lods(pack: Array, records: Array) -> Array:
+	var forest := Node3D.new()
+	forest.name = "Forest"
+	add_child(forest)
+	var out: Array = []
+	out.resize(records.size())
+	var groups := {}
+	for ri in records.size():
+		var r: Dictionary = records[ri]
+		var k: int = r["kind"]
+		if k >= 5:
+			continue
+		var o: Vector3 = (r["xf"] as Transform3D).origin
+		var key := Vector3i(floori(o.x / VEG_CELL), k, floori(o.z / VEG_CELL))
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(ri)
+	for key in groups:
+		var ids: Array = groups[key]
+		var info: Dictionary = pack[(key as Vector3i).y]
+		var lods: Array = info["lods"]
+		# Tramos de distancia de cada nivel (el último termina donde empieza el billboard).
+		var ends: Array = [110.0, 300.0, 650.0]
+		if lods.size() == 2:
+			ends = [130.0, 400.0]
+		elif lods.size() == 1:
+			ends = [180.0]
+		var levels: Array = []   # [malla, desde, hasta (0 = sin límite)]
+		var from := 0.0
+		for i in lods.size():
+			levels.append([lods[i], from, ends[i]])
+			from = ends[i]
+		if info["billboard"] != null:
+			levels.append([info["billboard"], from, 0.0])
+		else:
+			levels[levels.size() - 1][2] = 0.0
+		for li in levels.size():
+			var lv: Array = levels[li]
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = lv[0]
+			mm.instance_count = ids.size()
+			for j in ids.size():
+				mm.set_instance_transform(j, (records[ids[j]]["xf"] as Transform3D))
+				if out[ids[j]] == null:
+					out[ids[j]] = []
+				out[ids[j]].append([mm, j])
+			var inst := MultiMeshInstance3D.new()
+			inst.multimesh = mm
+			inst.visibility_range_begin = float(lv[1])
+			inst.visibility_range_end = float(lv[2])
+			inst.visibility_range_begin_margin = 6.0 if float(lv[1]) > 0.0 else 0.0
+			inst.visibility_range_end_margin = 6.0 if float(lv[2]) > 0.0 else 0.0
+			inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if li == 0 \
+				else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			forest.add_child(inst)
+	return out
+
+
 ## Matas de pasto repartidas por el mapa (no van sobre construcciones ni caminos).
 func _scatter_grass() -> void:
 	var tufts: Array[Mesh] = [TreeFactory.make_grass(randi()), TreeFactory.make_grass(randi()), TreeFactory.make_grass(randi())]
 	var xforms: Array = [[], [], []]
 	var tints: Array = [[], [], []]
-	var limit := 215.0
+	# Pasto solo en la zona central (llanuras y alrededores): en todo el mapa quedaría demasiado ralo.
 	var count := 0
 	var attempts := 0
 	while count < GRASS_COUNT and attempts < GRASS_COUNT * 6:
 		attempts += 1
-		var x := randf_range(-limit, limit)
-		var z := randf_range(-limit, limit)
+		var x := randf_range(-350.0, 450.0)
+		var z := randf_range(-400.0, 400.0)
 		if SettlementsScript.near_structure(x, z, 1.0) or SettlementsScript.road_distance(x, z) < 2.2:
 			continue
-		if normal_at(x, z).y < 0.85 or height_at(x, z) > 9.0:
+		if randf() > WorldMapScript.grass_density(x, z, height_at(x, z)):
+			continue
+		if normal_at(x, z).y < 0.85:
 			continue
 		var k := randi() % 3
 		var s := randf_range(0.8, 1.7)

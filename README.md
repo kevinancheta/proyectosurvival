@@ -2,7 +2,7 @@
 
 Survival 3D multijugador con estética medieval, inspirado en Rust, The Forest y Reign of Kings. Un jugador puede ser el rey y fijar el tributo: el porcentaje de recursos que juntan los demás y van al tesoro del trono.
 
-Hecho con **Godot 4.2 o superior** (versión estándar, no la ".NET"). Usa el renderizador de compatibilidad, así que corre también en computadoras modestas.
+Mundo abierto de **2 × 2 km** (Reino de Valdoria), fijo e igual en cada partida. Hecho con **Godot 4.2 o superior** (versión estándar, no la ".NET"). Usa el renderizador de compatibilidad, así que corre también en computadoras modestas.
 
 ## Cómo abrirlo
 
@@ -51,13 +51,37 @@ La primera vez Godot tarda un momento en importar el proyecto. Si aparece algún
 - `tests/structures_test.gd`: comprueba que se entra a las casas y al castillo (`godot --headless --path . -s res://tests/structures_test.gd`).
 - `scripts/build_catalog.gd`, `scripts/piece.gd`, `scripts/builder.gd`: construcción. El catálogo define las piezas, los niveles y sus costos, `piece.gd` es cada pieza (nivel, vida, mejora) y `builder.gd` el fantasma y la grilla de 3 m.
 - `tests/build_test.gd`: prueba de la construcción (`godot --headless --path . -s res://tests/build_test.gd`).
+- `scripts/world_map.gd`: el diseño del mundo: regiones, relieve, costa, nieve y densidades de árboles, rocas y pasto por región. Lo usa `main.gd`.
+- `tools/preview_map.gd`: dibuja el mapa visto desde arriba.
+- `tests/world_test.gd`: prueba el mapa (regiones, relieve, costa, chunks, vegetación): `godot --headless --path . -s res://tests/world_test.gd`.
 - `scripts/day_night.gd`: ciclo de día y noche (dura 10 minutos reales por día).
+
+## El mundo (Reino de Valdoria)
+
+Mapa de 2000 × 2000 m. El eje X va al este y el eje Z al sur (el norte es -Z); el centro es (0, 0). Todo el diseño geográfico está en `scripts/world_map.gd` como datos, sin azar.
+
+| Región | Dónde | Carácter |
+|---|---|---|
+| Cordillera Norte | norte | picos nevados (hasta ~200 m), minas, con un paso de montaña para el camino real en x ≈ 120 |
+| Sierras del Borde | bordes este y oeste | cierran el mapa |
+| Gran Bosque de Occidente | oeste | bosque denso, colinas |
+| Llanuras Reales | centro | capital, aldea, campos, pocos árboles |
+| Pinar del Este | este | pinos y robles |
+| Tierras Baldías | noreste | mesetas rocosas, muchos minerales, casi sin árboles |
+| Marisma de Fenmoor | sureste | llano y bajo, árboles secos |
+| Costa Sur | sur | playas al oeste, acantilados al este, mar |
+
+Para ver el mapa desde arriba: `godot --headless --path . -s res://tools/preview_map.gd` (escribe `/tmp/mapa.png` e imprime estadísticas).
+
+El terreno se arma en 400 chunks de 100 m (cuadros de 4 m). `height_at(x, z)` lee una grilla ya calculada con la misma triangulación que la malla, así que coincide exactamente con lo que se pisa. La carga completa tarda unos segundos.
+
+Etapas del mapa: 1. [x] terreno por regiones, montañas, costa, nieve, chunks · 2. [ ] ríos, lagos y puentes · 3. [ ] vegetación y zonas de recursos afinadas por bioma · 4. [ ] capital, muralla, caminos · 5. [ ] castillos secundarios, aldeas, bandidos, ruinas, cuevas · 6. [ ] pulido visual y rendimiento.
 
 ## Plan
 
 1. [x] Mundo base: terreno, bosque, jugador y ciclo de día y noche.
 2. [x] Recolección: talar árboles, picar rocas, inventario.
-3. [ ] Construcción tipo The Forest: planos, troncos y estructuras piezas por pieza.
+3. [x] Construcción estilo Rust: piezas de paja que se mejoran a madera, piedra y metal.
 4. [ ] Supervivencia: hambre, sed, frío y enemigos de noche.
 5. [ ] Servidor multijugador.
 6. [ ] Sistema de rey: trono, tributo, leyes.
@@ -73,3 +97,11 @@ La primera vez Godot tarda un momento en importar el proyecto. Si aparece algún
 ## Recursos
 - Palos: arbustos (1 golpe), árboles finos (2 golpes) y también los árboles normales.
 - Troncos: árboles normales. Piedras: rocas. Mineral: las rocas rojizas (pico).
+
+## Árboles realistas (pack de modelos)
+
+- `scripts/pack_trees.gd` carga 5 árboles de `assets/trees/` (abeto, abeto Douglas, pino silvestre, roble y abedul) y los usa en lugar de los pinos y robles hechos por código. El árbol seco y los finos (palos) siguen siendo los de siempre.
+- Si faltan los `.glb` de `assets/trees/`, el juego usa los árboles por código y todo funciona igual.
+- Cada árbol se dibuja con varios niveles de detalle (cerca / medio / lejos / billboard) en celdas de 128 m (`VEG_CELL` en `main.gd`); las distancias están en `_build_tree_lods`.
+- `harvestable.gd` mueve y oculta la instancia en todos los niveles al talar (`lod_refs`).
+- Los materiales del pack se corrigen al cargar: sin colores de vértice (teñían los troncos de azul), sin brillo, follaje con recorte de transparencia y aclarado (`TINT_*`).

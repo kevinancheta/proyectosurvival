@@ -36,7 +36,7 @@ func _ready() -> void:
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	_env.fog_enabled = true
-	_env.fog_density = 0.0035
+	_env.fog_density = 0.0011
 	_env.tonemap_exposure = 0.85
 	_env.adjustment_enabled = true
 	_env.adjustment_saturation = 0.85

@@ -24,6 +24,7 @@ var hp: float = 6.0
 var drops: int = 3               # cuántos objetos suelta al terminar
 var mm: MultiMesh                # el MultiMesh donde se dibuja
 var index: int = 0               # qué instancia del MultiMesh es
+var lod_refs: Array = []         # otros niveles de detalle del mismo árbol: [[MultiMesh, índice], ...]
 var xf: Transform3D              # posición, giro y tamaño originales de la instancia
 var mesh: Mesh                   # forma del árbol, para animar la caída
 var material: Material
@@ -90,7 +91,7 @@ func _wobble(away: Vector3) -> void:
 
 func _set_wobble(t: float, axis: Vector3) -> void:
 	var angle := sin(t * PI * 5.0) * (1.0 - t) * 0.045
-	mm.set_instance_transform(index, Transform3D(Basis(axis, angle) * xf.basis, xf.origin))
+	_set_instance_xf(Transform3D(Basis(axis, angle) * xf.basis, xf.origin))
 
 
 func _fell(away: Vector3) -> void:
@@ -200,7 +201,14 @@ func _cut_bush() -> void:
 # ------------------------------------------------------------------- común
 
 func _hide_instance() -> void:
-	mm.set_instance_transform(index, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), xf.origin))
+	_set_instance_xf(Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), xf.origin))
+
+
+## Mueve esta instancia en todos sus MultiMesh (el principal y los de otros niveles de detalle).
+func _set_instance_xf(t: Transform3D) -> void:
+	mm.set_instance_transform(index, t)
+	for r in lod_refs:
+		(r[0] as MultiMesh).set_instance_transform(int(r[1]), t)
 
 
 ## Baja desde arriba hasta encontrar el suelo, para no soltar nada adentro de una colina.
