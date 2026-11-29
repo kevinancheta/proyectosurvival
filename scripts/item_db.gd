@@ -1,0 +1,95 @@
+extends RefCounted
+## Tabla de objetos del juego: cómo se ve cada uno en la mochila (icono, color) y cuántos entran en un casillero.
+## Las claves son los mismos nombres que ya usan la recolección y la construcción ("Tronco", "Palo", "Piedra",
+## "Mineral"), así que no hace falta tocar ningún otro script. Para agregar un objeto nuevo: sumalo a ITEMS
+## (y a ORDER) y poné su icono en assets/icons/.
+
+const ICON_DIR := "res://assets/icons/"
+
+## icon: nombre del archivo en assets/icons (sin .png). stack: cuántos entran en un casillero.
+const ITEMS := {
+	"Palo": {"icon": "stick", "stack": 40, "color": Color(0.62, 0.48, 0.24),
+		"desc": "Se saca de arbustos y árboles finos. Sirve para las piezas de paja."},
+	"Tronco": {"icon": "log", "stack": 20, "color": Color(0.44, 0.30, 0.17),
+		"desc": "Madera de los árboles. Sirve para mejorar piezas a madera y para fogatas y cofres."},
+	"Piedra": {"icon": "stone", "stack": 30, "color": Color(0.52, 0.51, 0.50),
+		"desc": "Sale de las rocas. Sirve para mejorar piezas a piedra y para fogatas."},
+	"Mineral": {"icon": "ore", "stack": 20, "color": Color(0.72, 0.38, 0.24),
+		"desc": "Sale de las rocas rojizas. Sirve para mejorar piezas a metal."},
+}
+
+## Orden en que aparecen en la mochila (los que no estén acá van al final, por nombre).
+const ORDER := ["Palo", "Tronco", "Piedra", "Mineral"]
+
+const TOOLS := {
+	"axe": {"name": "Hacha", "icon": "axe", "color": Color(0.60, 0.62, 0.66)},
+	"pickaxe": {"name": "Pico", "icon": "pickaxe", "color": Color(0.60, 0.62, 0.66)},
+	"hammer": {"name": "Martillo", "icon": "hammer", "color": Color(0.60, 0.62, 0.66)},
+}
+
+const DEFAULT_STACK := 20
+const DEFAULT_COLOR := Color(0.65, 0.65, 0.65)
+
+static var _cache: Dictionary = {}
+
+
+static func info(item: String) -> Dictionary:
+	if ITEMS.has(item):
+		return ITEMS[item]
+	return {"icon": "", "stack": DEFAULT_STACK, "color": DEFAULT_COLOR, "desc": ""}
+
+
+static func stack_size(item: String) -> int:
+	return int(info(item)["stack"])
+
+
+static func description(item: String) -> String:
+	return String(info(item)["desc"])
+
+
+## Posición del objeto en la mochila (para ordenar).
+static func order_of(item: String) -> int:
+	var i := ORDER.find(item)
+	return i if i >= 0 else ORDER.size()
+
+
+static func icon(item: String) -> Texture2D:
+	var data := info(item)
+	return _load_icon(String(data["icon"]), data["color"])
+
+
+static func tool_name(tool_id: String) -> String:
+	return String(TOOLS[tool_id]["name"]) if TOOLS.has(tool_id) else tool_id
+
+
+static func tool_icon(tool_id: String) -> Texture2D:
+	if TOOLS.has(tool_id):
+		return _load_icon(String(TOOLS[tool_id]["icon"]), TOOLS[tool_id]["color"])
+	return _load_icon("", DEFAULT_COLOR)
+
+
+## Carga el PNG del icono. Si el archivo falta (o Godot todavía no lo importó), dibuja un círculo de color.
+static func _load_icon(icon_name: String, color: Color) -> Texture2D:
+	var key := icon_name + "|" + color.to_html()
+	if _cache.has(key):
+		return _cache[key]
+	var tex: Texture2D = null
+	var path := ICON_DIR + icon_name + ".png"
+	if icon_name != "" and ResourceLoader.exists(path):
+		tex = load(path) as Texture2D
+	if tex == null:
+		tex = _placeholder(color)
+	_cache[key] = tex
+	return tex
+
+
+static func _placeholder(color: Color) -> Texture2D:
+	var size := 64
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.0, 0.0, 0.0, 0.0))
+	var center := Vector2(size * 0.5, size * 0.5)
+	for y in size:
+		for x in size:
+			if Vector2(x, y).distance_to(center) < 26.0:
+				img.set_pixel(x, y, color)
+	return ImageTexture.create_from_image(img)

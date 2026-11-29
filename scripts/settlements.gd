@@ -116,7 +116,7 @@ static func build(world: Node3D, parent: Node3D) -> Dictionary:
 		var hz: float = h[1]
 		var hw: float = h[2]
 		var hd: float = h[3]
-		var house := MedievalFactory.make_house(100 + i, hw, hd, h[4])
+		var house := MedievalFactory.make_cabin(100 + i, hw, hd, h[4])
 		_place(village, house, Vector3(hx, 0.0, hz), atan2(-hx, -hz))
 		_footprints.append(Vector3(VILLAGE.x + hx, VILLAGE.y + hz, maxf(hw, hd) * 0.5 + 3.5))
 		info["houses"].append(house)

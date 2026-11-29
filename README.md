@@ -54,9 +54,6 @@ La primera vez Godot tarda un momento en importar el proyecto. Si aparece algún
 - `scripts/world_map.gd`: el diseño del mundo: regiones, relieve, costa, nieve y densidades de árboles, rocas y pasto por región. Lo usa `main.gd`.
 - `tools/preview_map.gd`: dibuja el mapa visto desde arriba.
 - `tests/world_test.gd`: prueba el mapa (regiones, relieve, costa, chunks, vegetación): `godot --headless --path . -s res://tests/world_test.gd`.
-- `scripts/water_map.gd`: el agua del mundo como datos: ríos, lagos y sitios de puentes. WorldMap la usa para excavar el terreno.
-- `scripts/water_builder.gd`: dibuja las superficies de agua y arma los puentes (piedra y madera, con colisión).
-- `tests/water_test.gd`: prueba el agua (ríos hasta el mar, orillas, vegetación, puentes que se cruzan caminando): `godot --headless --path . -s res://tests/water_test.gd`.
 - `scripts/day_night.gd`: ciclo de día y noche (dura 10 minutos reales por día).
 
 ## El mundo (Reino de Valdoria)
@@ -78,22 +75,7 @@ Para ver el mapa desde arriba: `godot --headless --path . -s res://tools/preview
 
 El terreno se arma en 400 chunks de 100 m (cuadros de 4 m). `height_at(x, z)` lee una grilla ya calculada con la misma triangulación que la malla, así que coincide exactamente con lo que se pisa. La carga completa tarda unos segundos.
 
-Etapas del mapa: 1. [x] terreno por regiones, montañas, costa, nieve, chunks · 2. [x] ríos, lagos y puentes · 3. [ ] vegetación y zonas de recursos afinadas por bioma · 4. [ ] capital, muralla, caminos · 5. [ ] castillos secundarios, aldeas, bandidos, ruinas, cuevas · 6. [ ] pulido visual y rendimiento.
-
-### Agua (etapa 2)
-
-| Agua | Dónde | Notas |
-|---|---|---|
-| Río Valdor | nace en el Manantial del Valdor (205, -430), baja por el este de las Llanuras Reales | el río grande: 12 a 24 m de ancho; 2 puentes de piedra y 1 de madera |
-| Río Hojarasca | nace en el Lago Espejo (Gran Bosque), baja al mar por el oeste | 1 puente de madera |
-| Arroyo Claro | nace en el Lago del Rey (Llanuras), baja al mar | 1 pasarela de madera |
-| Charcas de Fenmoor | marisma del sureste | 4 charcas poco profundas |
-
-- Los ríos bajan siempre y desembocan en el mar. Se pueden vadear (cauce de 1,4 a 1,8 m, sin colisión en el agua); los puentes tienen colisión y se cruzan caminando.
-- No crecen árboles ni pasto dentro del agua ni en las rampas de los puentes; las rocas sí pueden asomar en la orilla.
-- El agua se define en `water_map.gd` (`RIVERS`, `LAKES`, `BRIDGES`): para mover o agregar uno basta con editar esos datos.
-- En el mapa de `tools/preview_map.gd` el agua sale en azul y los puentes en rojo.
-- Pendiente de esta etapa: nadar y la velocidad dentro del agua.
+Etapas del mapa: 1. [x] terreno por regiones, montañas, costa, nieve, chunks · 2. [ ] ríos, lagos y puentes · 3. [ ] vegetación y zonas de recursos afinadas por bioma · 4. [ ] capital, muralla, caminos · 5. [ ] castillos secundarios, aldeas, bandidos, ruinas, cuevas · 6. [ ] pulido visual y rendimiento.
 
 ## Plan
 
@@ -130,3 +112,10 @@ Etapas del mapa: 1. [x] terreno por regiones, montañas, costa, nieve, chunks ·
 - `shaders/terrain.gdshader` mezcla las capas con texturas de detalle (pasto con manchas y zonas secas, tierra con piedritas, arena con ondas, roca proyectada desde tres ejes, nieve) y agrega relieve fino. Las dos texturas de ruido las genera `scripts/terrain_material.gd`, sin archivos de imagen.
 - Para ajustar el look: los colores de cada capa están al principio de `fragment()` en el shader y la fuerza del relieve en `bump_grass` / `bump_rock`.
 - La colisión y `height_at` no cambian: la malla usa la misma diagonal que antes.
+
+## Casas de troncos y paja
+
+- `make_cabin` (en `medieval_factory.gd`) arma las casas de la aldea: paredes de troncos horizontales de verdad (se entrelazan en las esquinas), base de piedra, techo de paja a dos aguas, hastiales de tablones, puerta abierta con herrajes, ventanas con postigos, chimenea de piedra, banco y pila de leña. Con `upper = true` es más alta y tiene una ventanita de altillo. `make_house` (entramado y revoque) sigue disponible.
+- `make_palisade` ahora arma estacas de troncos con la punta tallada y travesaños.
+- `MeshBuilder` aprendió a marcar cada cara con un material (`K_WOOD`, `K_THATCH`, `K_PLANKS`, `K_STONE`) y tiene `log_x` (tronco redondo) y `stake` (estaca con punta). Las estructuras que no usan materiales (el castillo, las torres) siguen con colores lisos como antes.
+- `shaders/building.gdshader` dibuja esos materiales con texturas generadas por código (veta de madera, hebras de paja, juntas de tablones, piedras con mortero, anillos en las testas).

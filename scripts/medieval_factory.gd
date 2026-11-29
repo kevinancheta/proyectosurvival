@@ -193,6 +193,204 @@ static func _window(b, t: Transform3D, w: float = 0.8, h: float = 1.0) -> void:
 			Vector3(0.38, h + 0.1, 0.05), SHUTTER, false)
 
 
+# =========================================================== CABAÑA DE TRONCOS
+
+const LOG_R := 0.15          # radio de cada tronco de las paredes
+const LOG_STEP := 0.30       # separación vertical entre troncos
+const LOG_COLORS := [Color(0.50, 0.36, 0.22), Color(0.45, 0.33, 0.21), Color(0.55, 0.41, 0.26), Color(0.47, 0.40, 0.31)]
+const THATCH_COLORS := [Color(0.74, 0.62, 0.34), Color(0.68, 0.57, 0.31), Color(0.62, 0.52, 0.30)]
+const IRON := Color(0.10, 0.10, 0.11)
+
+
+## Cabaña de troncos horizontales con techo de paja, base de piedra y puerta de tablones. Se puede entrar por la
+## puerta (igual que make_house). Con upper = true es más alta, con altillo y una ventanita en el hastial.
+## Guarda en los metadatos "door_x" (dónde está la puerta en el frente, a lo largo de X) y "size".
+static func make_cabin(seed_value: int, w: float = 6.0, d: float = 5.0, upper: bool = false) -> Node3D:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var b := MeshBuilder.new(seed_value)
+	var logc: Color = LOG_COLORS[rng.randi() % LOG_COLORS.size()]
+	var thatch: Color = THATCH_COLORS[rng.randi() % THATCH_COLORS.size()]
+	var y0 := FLOOR_Y
+	var base_h := 0.5                     # alto de la base de piedra sobre el piso
+	var yb := y0 + base_h                 # donde empiezan los troncos
+	var rows := 9 + (2 if upper else 0)
+	var wt := LOG_R * 2.0
+	var prot := 0.28                      # cuánto sobresalen los troncos en las esquinas
+	var wh := base_h + rows * LOG_STEP + LOG_R   # alto de las colisiones de pared (hasta el techo)
+	var rtop := yb + rows * LOG_STEP + LOG_R     # donde apoya el techo
+	var door_w := 1.2
+	var door_h := base_h + 6.0 * LOG_STEP        # 2,3 m libres
+	var door_x := rng.randf_range(-w * 0.2, w * 0.2)
+	var xl := door_x - door_w * 0.5
+	var xr := door_x + door_w * 0.5
+	var zf := d * 0.5 - wt * 0.5
+
+	# ---- Piso de tablones (colisiona y baja bajo tierra por si el suelo tiene pendiente)
+	b.box(xf(0.0, y0 - (y0 + 0.9) * 0.5, 0.0), Vector3(w, y0 + 0.9, d), WOOD.lightened(0.05), true, MeshBuilder.K_PLANKS, 0)
+
+	# ---- Base de piedra (solo se ve): corre bajo las paredes y deja libre el hueco de la puerta
+	var ph := base_h + 0.9
+	var py := (base_h - 0.9) * 0.5
+	var stone := STONE.darkened(0.1)
+	b.box(xf(0.0, py, -d * 0.5 - 0.05), Vector3(w + 0.3, ph, 0.2), stone, false, MeshBuilder.K_STONE)
+	b.box(xf(-w * 0.5 - 0.05, py, 0.0), Vector3(0.2, ph, d), stone, false, MeshBuilder.K_STONE)
+	b.box(xf(w * 0.5 + 0.05, py, 0.0), Vector3(0.2, ph, d), stone, false, MeshBuilder.K_STONE)
+	b.box(xf((-w * 0.5 - 0.15 + xl) * 0.5, py, d * 0.5 + 0.05), Vector3(xl + w * 0.5 + 0.15, ph, 0.2), stone, false, MeshBuilder.K_STONE)
+	b.box(xf((xr + w * 0.5 + 0.15) * 0.5, py, d * 0.5 + 0.05), Vector3(w * 0.5 + 0.15 - xr, ph, 0.2), stone, false, MeshBuilder.K_STONE)
+
+	# ---- Paredes de troncos. Los de adelante y atrás van a una altura y los de los costados a media altura,
+	#      así los extremos se entrelazan en las esquinas.
+	var wy0 := yb
+	var door_open := {"x0": xl, "x1": xr, "y0": -1.0, "y1": y0 + door_h}
+	var win_y0 := y0 + 1.15
+	var win_y1 := y0 + 2.05
+	var ww := 0.85
+	var front_open: Array = [door_open]
+	var back_open: Array = [
+		{"x0": -w * 0.22 - ww * 0.5, "x1": -w * 0.22 + ww * 0.5, "y0": win_y0, "y1": win_y1},
+		{"x0": w * 0.22 - ww * 0.5, "x1": w * 0.22 + ww * 0.5, "y0": win_y0, "y1": win_y1},
+	]
+	var side_open: Array = [{"x0": -ww * 0.5, "x1": ww * 0.5, "y0": win_y0, "y1": win_y1}]
+	var t_front := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, zf))
+	var t_back := Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.0, -zf))
+	var t_right := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(w * 0.5 - wt * 0.5, 0.0, 0.0))
+	var t_left := Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-w * 0.5 + wt * 0.5, 0.0, 0.0))
+	_log_wall(b, t_front, w, wy0, rows, 0.0, prot, front_open, logc, rng)
+	_log_wall(b, t_back, w, wy0, rows, 0.0, prot, back_open, logc, rng)
+	_log_wall(b, t_right, d, wy0, rows, LOG_STEP * 0.5, prot, side_open, logc, rng)
+	_log_wall(b, t_left, d, wy0, rows, LOG_STEP * 0.5, prot, side_open, logc, rng)
+
+	# ---- Colisiones de las paredes (cajas, no troncos sueltos)
+	var ym := y0 + wh * 0.5
+	b.add_box_collider(xf(0.0, ym, -d * 0.5 + wt * 0.5), Vector3(w, wh, wt))
+	b.add_box_collider(xf(-w * 0.5 + wt * 0.5, ym, 0.0), Vector3(wt, wh, d - 2.0 * wt))
+	b.add_box_collider(xf(w * 0.5 - wt * 0.5, ym, 0.0), Vector3(wt, wh, d - 2.0 * wt))
+	b.add_box_collider(xf((-w * 0.5 + xl) * 0.5, ym, zf), Vector3(xl + w * 0.5, wh, wt))
+	b.add_box_collider(xf((xr + w * 0.5) * 0.5, ym, zf), Vector3(w * 0.5 - xr, wh, wt))
+	b.add_box_collider(xf(door_x, y0 + door_h + (wh - door_h) * 0.5, zf), Vector3(door_w, wh - door_h, wt))
+
+	# ---- Puerta: marco, hoja de tablones abierta hacia afuera con herrajes, y losa de piedra
+	for sx in [xl, xr]:
+		var sxx: float = sx
+		b.box(xf(sxx, y0 + door_h * 0.5, zf + 0.02), Vector3(0.14, door_h, wt + 0.08), WOOD.darkened(0.1), false, MeshBuilder.K_WOOD, 1)
+	b.box(xf(door_x, y0 + door_h + 0.07, zf + 0.02), Vector3(door_w + 0.3, 0.16, wt + 0.08), WOOD.darkened(0.1), false, MeshBuilder.K_WOOD, 0)
+	var hinge := Transform3D(Basis(Vector3.UP, 1.75), Vector3(xr, y0 + (door_h - 0.1) * 0.5, d * 0.5 + 0.06))
+	var leaf := hinge * Transform3D(Basis.IDENTITY, Vector3(-(door_w - 0.1) * 0.5, 0.0, 0.0))
+	b.box(leaf, Vector3(door_w - 0.12, door_h - 0.12, 0.06), WOOD.lightened(0.02), false, MeshBuilder.K_PLANKS, 1)
+	for sy in [-0.55, 0.55]:
+		var syy: float = sy
+		b.box(leaf * xf(0.0, syy, 0.04), Vector3(door_w - 0.14, 0.09, 0.03), IRON, false)
+	b.box(xf(door_x, 0.04, d * 0.5 + 0.5), Vector3(door_w + 0.5, 0.1, 0.9), STONE, false, MeshBuilder.K_STONE)
+
+	# ---- Ventanas: marco, hueco oscuro y postigos abiertos
+	for wnd in back_open:
+		var cx := (float(wnd["x0"]) + float(wnd["x1"])) * 0.5
+		_cabin_window(b, t_back, cx, (win_y0 + win_y1) * 0.5, ww, win_y1 - win_y0)
+	_cabin_window(b, t_right, 0.0, (win_y0 + win_y1) * 0.5, ww, win_y1 - win_y0)
+	_cabin_window(b, t_left, 0.0, (win_y0 + win_y1) * 0.5, ww, win_y1 - win_y0)
+
+	# ---- Techo de paja, a dos aguas, con hastiales de tablones parados
+	var half_w := w * 0.5
+	var rise := half_w * 1.1
+	b.gable_roof(xf(0.0, rtop, 0.0), w, d, rise, thatch, 0.85, 0.38, MeshBuilder.K_THATCH)
+	var gable := PackedVector2Array([
+		Vector2(-half_w, -0.25), Vector2(half_w, -0.25), Vector2(half_w, 0.0), Vector2(0.0, rise), Vector2(-half_w, 0.0)])
+	b.extrude(xf(0.0, rtop, d * 0.5 - 0.14), gable, 0.18, WOOD.darkened(0.12), MeshBuilder.K_PLANKS)
+	b.extrude(xf(0.0, rtop, -d * 0.5 + 0.14), gable, 0.18, WOOD.darkened(0.12), MeshBuilder.K_PLANKS)
+	if upper:
+		# Ventanita del altillo en el hastial de adelante
+		b.box(xf(0.0, rtop + rise * 0.32, d * 0.5 - 0.02), Vector3(0.78, 0.9, 0.1), WOOD.darkened(0.1), false, MeshBuilder.K_WOOD, 1)
+		b.box(xf(0.0, rtop + rise * 0.32, d * 0.5 + 0.02), Vector3(0.6, 0.72, 0.06), GLASS, false)
+		b.box(xf(0.0, rtop + rise * 0.32 + 0.5, d * 0.5 + 0.1), Vector3(0.1, 0.1, 1.0), WOOD, false, MeshBuilder.K_WOOD, 2)
+	# Vigas que se ven bajo el techo
+	var beam_z := -d * 0.5 + 1.0
+	while beam_z < d * 0.5 - 0.5:
+		b.box(xf(0.0, rtop + 0.18, beam_z), Vector3(w - 0.1, 0.2, 0.2), WOOD.darkened(0.15), false, MeshBuilder.K_WOOD, 0)
+		beam_z += 1.7
+	# Chimenea de piedra
+	var ch := rise * 0.44 + 1.6
+	b.box(xf(w * 0.28, rtop - 0.2 + ch * 0.5, -d * 0.2), Vector3(1.0, ch, 1.0), STONE_DARK.lightened(0.05), false, MeshBuilder.K_STONE)
+	b.box(xf(w * 0.28, rtop - 0.2 + ch + 0.1, -d * 0.2), Vector3(1.25, 0.2, 1.25), STONE, false, MeshBuilder.K_STONE)
+
+	# ---- Detalles: banco junto a la puerta y pila de leña contra la pared de un costado
+	var side := 1.0 if door_x <= 0.0 else -1.0
+	var bx := door_x + side * (door_w * 0.5 + 1.0)
+	if absf(bx) < w * 0.5 - 0.8:
+		b.box(xf(bx, 0.5, d * 0.5 + 0.38), Vector3(1.3, 0.07, 0.34), WOOD.lightened(0.03), false, MeshBuilder.K_PLANKS, 0)
+		for lx in [-0.5, 0.5]:
+			var lxx: float = lx
+			b.box(xf(bx + lxx, 0.25, d * 0.5 + 0.38), Vector3(0.09, 0.5, 0.3), WOOD.darkened(0.1), false, MeshBuilder.K_WOOD, 1)
+	_woodpile(b, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(w * 0.5 + 0.95, 0.0, -d * 0.12)), 1.8, logc)
+
+	var root := b.build("House")
+	root.set_meta("door_x", door_x)
+	root.set_meta("size", Vector2(w, d))
+	return root
+
+
+## Pared de troncos horizontales. t está en el centro de la pared (a la altura del piso), con +Z hacia afuera y X a
+## lo largo. "openings" = huecos {"x0","x1","y0","y1"} (x a lo largo de la pared, y absoluta): se parten los troncos.
+static func _log_wall(b, t: Transform3D, length: float, y_base: float, rows: int, phase: float, prot: float,
+		openings: Array, col: Color, rng: RandomNumberGenerator) -> void:
+	for r in rows:
+		var y := y_base + LOG_R + phase + r * LOG_STEP
+		var spans: Array = [[-length * 0.5 - prot, length * 0.5 + prot]]
+		for op in openings:
+			if y + LOG_R > float(op["y0"]) + 0.02 and y - LOG_R < float(op["y1"]) - 0.02:
+				var cut: Array = []
+				for sp in spans:
+					var a: float = sp[0]
+					var e: float = sp[1]
+					var o0: float = op["x0"]
+					var o1: float = op["x1"]
+					if o1 <= a or o0 >= e:
+						cut.append([a, e])
+						continue
+					if o0 > a:
+						cut.append([a, o0])
+					if o1 < e:
+						cut.append([o1, e])
+				spans = cut
+		for sp in spans:
+			var a: float = sp[0]
+			var e: float = sp[1]
+			if e - a < 0.25:
+				continue
+			var tone := rng.randf_range(-0.07, 0.06)
+			var c := col.lightened(tone) if tone >= 0.0 else col.darkened(-tone)
+			var rad := LOG_R * rng.randf_range(0.97, 1.05)
+			var tr := t * Transform3D(Basis(Vector3.RIGHT, rng.randf() * TAU), Vector3((a + e) * 0.5, y + rng.randf_range(-0.012, 0.012), 0.0))
+			b.log_x(tr, e - a, rad, c, 8, true)
+
+
+## Ventana de la cabaña: marco, hueco oscuro y dos postigos de tablones abiertos. t es la pared (+Z afuera).
+static func _cabin_window(b, t: Transform3D, cx: float, cy: float, w: float, h: float) -> void:
+	var zo := LOG_R + 0.02
+	var fr := WOOD.darkened(0.12)
+	b.box(t * xf(cx, cy, 0.0), Vector3(w - 0.06, h - 0.06, 0.1), GLASS, false)
+	b.box(t * xf(cx, cy + h * 0.5 + 0.04, zo - 0.04), Vector3(w + 0.16, 0.1, 0.12), fr, false, MeshBuilder.K_WOOD, 0)
+	b.box(t * xf(cx, cy - h * 0.5 - 0.04, zo - 0.04), Vector3(w + 0.2, 0.1, 0.2), fr, false, MeshBuilder.K_WOOD, 0)
+	for side in [-1.0, 1.0]:
+		var sg: float = side
+		b.box(t * xf(cx + sg * (w * 0.5 + 0.04), cy, zo - 0.04), Vector3(0.1, h + 0.1, 0.12), fr, false, MeshBuilder.K_WOOD, 1)
+		b.box(t * Transform3D(Basis(Vector3.UP, sg * 1.2), Vector3(cx + sg * (w * 0.5 + 0.28), cy, zo + 0.12)),
+			Vector3(0.42, h + 0.04, 0.05), WOOD.lightened(0.02), false, MeshBuilder.K_PLANKS, 1)
+	b.box(t * xf(cx, cy, 0.08), Vector3(0.05, h - 0.08, 0.05), WOOD, false, MeshBuilder.K_WOOD, 1)
+
+
+## Pila de leña: troncos cortos apilados en hileras. t está en el centro de la base, con los troncos a lo largo de X.
+static func _woodpile(b, t: Transform3D, length: float, col: Color) -> void:
+	var r := 0.11
+	var n := 5
+	for row in 3:
+		var cnt := n - row
+		for i in cnt:
+			var x := (i - (cnt - 1) * 0.5) * (r * 2.05)
+			b.log_x(t * Transform3D(Basis.IDENTITY, Vector3(0.0, r + row * r * 1.75, x)), length, r, col.lightened(0.04 * ((i + row) % 3)), 7, true)
+	b.add_box_collider(t * xf(0.0, 0.3, 0.0), Vector3(length, 0.6, 1.1))
+
+
 # =========================================================== TORRES
 
 static func make_tower(seed_value: int = 3, radius: float = 3.0, height: float = 12.0,
@@ -432,19 +630,24 @@ static func make_stall(seed_value: int = 1) -> Node3D:
 	return b.build("Stall")
 
 
-## Tramo de empalizada recto a lo largo de X, con troncos puntiagudos.
+## Tramo de empalizada recto a lo largo de X: estacas de troncos con la punta tallada, atadas con travesaños.
 static func make_palisade(length: float = 8.0, seed_value: int = 1) -> Node3D:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var b := MeshBuilder.new(seed_value)
-	var n := int(length / 0.4)
+	var n := int(length / 0.34)
 	for i in n:
 		var x := -length * 0.5 + (i + 0.5) * (length / n)
-		var h := rng.randf_range(3.0, 3.8)
-		b.cylinder(xf(x, -0.5, rng.randf_range(-0.05, 0.05)), 0.21, h + 0.5, 6, WOOD, false)
-		b.cone(xf(x, h, 0.0), 0.21, 0.55, 6, WOOD)
-	b.box(xf(0.0, 1.0, 0.2), Vector3(length, 0.18, 0.16), TIMBER, false)
-	b.box(xf(0.0, 2.2, 0.2), Vector3(length, 0.18, 0.16), TIMBER, false)
+		var h := rng.randf_range(2.9, 3.6)
+		var rad := rng.randf_range(0.14, 0.18)
+		var tone := rng.randf_range(-0.08, 0.05)
+		var c: Color = LOG_COLORS[rng.randi() % LOG_COLORS.size()]
+		c = c.lightened(tone) if tone >= 0.0 else c.darkened(-tone)
+		var lean := Basis(Vector3.BACK, rng.randf_range(-0.025, 0.025))
+		b.stake(Transform3D(lean, Vector3(x, -0.5, rng.randf_range(-0.06, 0.06))), rad, h + 0.5, rng.randf_range(0.5, 0.75), c, 7)
+	for yy in [0.9, 2.1]:
+		var y: float = yy
+		b.log_x(Transform3D(Basis.IDENTITY, Vector3(0.0, y, 0.24)), length + 0.2, 0.085, LOG_COLORS[1].darkened(0.1), 6, true)
 	b.add_box_collider(xf(0.0, 1.7, 0.0), Vector3(length, 3.4, 0.5))
 	return b.build("Palisade")
 
