@@ -9,6 +9,7 @@ const HarvestableScript := preload("res://scripts/harvestable.gd")
 const SettlementsScript := preload("res://scripts/settlements.gd")
 const WorldMapScript := preload("res://scripts/world_map.gd")
 const PackTreesScript := preload("res://scripts/pack_trees.gd")
+const TerrainMaterial := preload("res://scripts/terrain_material.gd")
 
 const WORLD_SIZE := WorldMapScript.WORLD_SIZE   # metros por lado (2000 = 2 x 2 km)
 const CELL_STEP := 4.0      # metros por cuadro del terreno (más chico = más detalle y más lento)
@@ -28,6 +29,8 @@ const TREE_DROPS := [3, 3, 3, 4, 4, 2]
 
 var _forest_noise := FastNoiseLite.new()
 var _color_noise := FastNoiseLite.new()
+var _region_col := PackedColorArray()   # color base de cada región en una grilla gruesa (cada 16 m)
+var _region_n := 0
 var _heights := PackedFloat32Array()   # altura del terreno en cada vértice de la grilla
 var _grid_n := 0                       # vértices por lado de la grilla
 var _site_heights: Array[float] = []   # altura plana de cada zona de Settlements.SITES
@@ -150,47 +153,115 @@ func normal_at(x: float, z: float) -> Vector3:
 	return Vector3(hl - hr, 2.0 * e, hd - hu).normalized()
 
 
+const REGION_COL_STEP := 4   # la grilla de colores de región es 4 veces más gruesa que la del terreno (16 m)
+
+
 func _build_terrain() -> void:
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.roughness = 1.0
+	var mat := TerrainMaterial.make(WorldMapScript.SEED)
+	_bake_region_colors()
 
 	var terrain := Node3D.new()
 	terrain.name = "Terrain"
 	add_child(terrain)
 	var chunks := int(WORLD_SIZE / CELL_STEP) / CHUNK_CELLS
-	var color_cache := {}   # color del suelo por bloque de 4 x 4 cuadros (varía muy despacio)
 	for cz in chunks:
 		for cx in chunks:
-			_build_chunk(terrain, cx, cz, mat, color_cache)
+			_build_chunk(terrain, cx, cz, mat)
 
 
-## Un chunk de CHUNK_CELLS x CHUNK_CELLS cuadros, con su propia malla y colisión.
-func _build_chunk(parent: Node3D, cx: int, cz: int, mat: Material, color_cache: Dictionary) -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+## Color base de cada región, calculado una vez en una grilla gruesa e interpolado después (es muy lento de calcular).
+func _bake_region_colors() -> void:
+	var half := WORLD_SIZE / 2.0
+	_region_n = (_grid_n - 1) / REGION_COL_STEP + 2
+	_region_col.resize(_region_n * _region_n)
+	var step := CELL_STEP * REGION_COL_STEP
+	for j in _region_n:
+		for i in _region_n:
+			_region_col[j * _region_n + i] = WorldMapScript.blend_color(Vector2(-half + i * step, -half + j * step))
+
+
+func _region_color_at(gi: int, gj: int) -> Color:
+	var fi := float(gi) / REGION_COL_STEP
+	var fj := float(gj) / REGION_COL_STEP
+	var i := int(fi)
+	var j := int(fj)
+	var u := fi - i
+	var v := fj - j
+	var c00: Color = _region_col[j * _region_n + i]
+	var c10: Color = _region_col[j * _region_n + i + 1]
+	var c01: Color = _region_col[(j + 1) * _region_n + i]
+	var c11: Color = _region_col[(j + 1) * _region_n + i + 1]
+	return c00.lerp(c10, u).lerp(c01.lerp(c11, u), v)
+
+
+## Normal del terreno en un nodo de la grilla (diferencias entre vecinos): da una superficie suave, sin facetas.
+func _grid_normal(gi: int, gj: int) -> Vector3:
+	var n := _grid_n
+	var il := maxi(gi - 1, 0)
+	var ir := mini(gi + 1, n - 1)
+	var jd := maxi(gj - 1, 0)
+	var ju := mini(gj + 1, n - 1)
+	var hl: float = _heights[gj * n + il]
+	var hr: float = _heights[gj * n + ir]
+	var hd: float = _heights[jd * n + gi]
+	var hu: float = _heights[ju * n + gi]
+	return Vector3((hl - hr) / float(ir - il), CELL_STEP, (hd - hu) / float(ju - jd)).normalized()
+
+
+## Un chunk de CHUNK_CELLS x CHUNK_CELLS cuadros, con su propia malla y colisión. Los vértices se comparten
+## (malla indexada) y llevan normal suave, color de la región y los pesos de cada capa de suelo.
+func _build_chunk(parent: Node3D, cx: int, cz: int, mat: Material) -> void:
 	var n := _grid_n
 	var half := WORLD_SIZE / 2.0
+	var side := CHUNK_CELLS + 1
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var uv1 := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	verts.resize(side * side)
+	normals.resize(side * side)
+	colors.resize(side * side)
+	uv1.resize(side * side)
+	uv2.resize(side * side)
+	for vj in side:
+		for vi in side:
+			var gi := cx * CHUNK_CELLS + vi
+			var gj := cz * CHUNK_CELLS + vj
+			var x := -half + gi * CELL_STEP
+			var z := -half + gj * CELL_STEP
+			var h: float = _heights[gj * n + gi]
+			var nrm := _grid_normal(gi, gj)
+			var w := _terrain_weights(x, z, h, nrm)
+			var k := vj * side + vi
+			verts[k] = Vector3(x, h, z)
+			normals[k] = nrm
+			colors[k] = _region_color_at(gi, gj)
+			uv1[k] = Vector2(w.x, w.y)
+			uv2[k] = Vector2(w.z, w.w)
+	var idx := PackedInt32Array()
+	idx.resize(CHUNK_CELLS * CHUNK_CELLS * 6)
+	var t := 0
 	for cj in CHUNK_CELLS:
 		for ci in CHUNK_CELLS:
-			var i := cx * CHUNK_CELLS + ci
-			var j := cz * CHUNK_CELLS + cj
-			var x0 := -half + i * CELL_STEP
-			var z0 := -half + j * CELL_STEP
-			var x1 := x0 + CELL_STEP
-			var z1 := z0 + CELL_STEP
-			var a := Vector3(x0, _heights[j * n + i], z0)
-			var b := Vector3(x1, _heights[j * n + i + 1], z0)
-			var c := Vector3(x1, _heights[(j + 1) * n + i + 1], z1)
-			var d := Vector3(x0, _heights[(j + 1) * n + i], z1)
-			var key := Vector2i(i / 4, j / 4)
-			if not color_cache.has(key):
-				color_cache[key] = WorldMapScript.blend_color(Vector2(x0 + CELL_STEP * 2.0, z0 + CELL_STEP * 2.0))
-			var base_col: Color = color_cache[key]
-			_add_triangle(st, a, b, c, base_col)
-			_add_triangle(st, a, c, d, base_col)
-	var mesh := st.commit()
+			var a := cj * side + ci          # (i, j)
+			var b := a + 1                   # (i+1, j)
+			var d := a + side                # (i, j+1)
+			var c := d + 1                   # (i+1, j+1)
+			# Misma diagonal que height_at: triángulos (a, b, c) y (a, c, d)
+			idx[t] = a; idx[t + 1] = b; idx[t + 2] = c
+			idx[t + 3] = a; idx[t + 4] = c; idx[t + 5] = d
+			t += 6
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_TEX_UV] = uv1
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(0, mat)
 	var mi := MeshInstance3D.new()
 	mi.name = "Chunk_%d_%d" % [cx, cz]
@@ -239,44 +310,28 @@ func _build_boundary() -> void:
 		add_child(body)
 
 
-func _add_triangle(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, base_col: Color) -> void:
-	# Cada triángulo con su propia normal: da el look "low-poly" facetado.
-	var n := (c - a).cross(b - a).normalized()
-	var color := _terrain_color((a.x + b.x + c.x) / 3.0, (a.z + b.z + c.z) / 3.0, (a.y + b.y + c.y) / 3.0, n, base_col) \
-		.darkened(randf() * 0.07)
-	var verts: Array[Vector3] = [a, b, c]
-	for v in verts:
-		st.set_normal(n)
-		st.set_color(color)
-		st.add_vertex(v)
-
-
-## Color del terreno en un punto. base_col es el color del suelo de la región; encima van las manchas,
-## los caminos de tierra, la roca de las pendientes y las montañas, la nieve y la arena de la playa.
-func _terrain_color(x: float, z: float, h: float, n: Vector3, base_col: Color) -> Color:
-	var patch := _color_noise.get_noise_2d(x, z)   # -1..1, manchas grandes
-	var grass := base_col.lerp(base_col.lightened(0.18), clampf(patch * 0.5 + 0.5, 0.0, 1.0))
-	grass = grass.lerp(base_col.darkened(0.25), clampf(-patch, 0.0, 1.0) * 0.45)   # zonas de musgo
-	var col := grass
+## Cuánto vale cada capa del suelo en un punto: (camino de tierra, arena, roca, nieve), de 0 a 1.
+## El shader del terreno las mezcla con sus texturas; el pasto es lo que queda (con el color de la región).
+func _terrain_weights(x: float, z: float, h: float, n: Vector3) -> Vector4:
+	var road := 0.0
 	# Caminos de tierra, con el borde irregular (solo cerca de la red de caminos)
 	if x > -12.0 and x < 140.0 and z > -125.0 and z < 50.0:
 		var rd := SettlementsScript.road_distance(x, z) - _color_noise.get_noise_2d(x * 3.0, z * 3.0) * 0.9
-		var road := 1.0 - smoothstep(1.8, 3.4, rd)
-		if road > 0.0:
-			col = col.lerp(Color(0.40, 0.31, 0.20).lerp(Color(0.47, 0.38, 0.26), patch * 0.5 + 0.5), road)
+		road = 1.0 - smoothstep(1.8, 3.4, rd)
 	# Playa: arena en la franja de costa y bajo el agua
+	var sand := 0.0
 	if z > 500.0:
 		var coast := WorldMapScript.coast_start(x)
-		var sand := smoothstep(coast - 150.0, coast - 60.0, z) * (1.0 - smoothstep(WorldMapScript.SEA_LEVEL + 3.0, WorldMapScript.SEA_LEVEL + 7.0, h))
-		col = col.lerp(Color(0.74, 0.67, 0.48).lerp(Color(0.60, 0.55, 0.42), clampf(-patch, 0.0, 1.0)), sand)
-	# Pendientes: roca
-	col = col.lerp(Color(0.42, 0.39, 0.35), 1.0 - smoothstep(0.70, 0.88, n.y))
-	# Alturas grandes (las montañas): piedra gris
-	col = col.lerp(Color(0.46, 0.44, 0.41), smoothstep(55.0, 100.0, h))
+		sand = smoothstep(coast - 150.0, coast - 60.0, z) * (1.0 - smoothstep(WorldMapScript.SEA_LEVEL + 3.0, WorldMapScript.SEA_LEVEL + 7.0, h))
+	# Roca: las pendientes y las alturas grandes (las montañas)
+	var rock := maxf(1.0 - smoothstep(0.70, 0.88, n.y), smoothstep(55.0, 100.0, h))
 	# Nieve en las cumbres, sobre todo en lo llano
 	var snow_line := WorldMapScript.SNOW_LINE + _color_noise.get_noise_2d(x * 2.0, z * 2.0) * 9.0
-	col = col.lerp(Color(0.93, 0.95, 0.98), smoothstep(snow_line, snow_line + 12.0, h) * smoothstep(0.55, 0.8, n.y))
-	return col
+	var snow := smoothstep(snow_line, snow_line + 12.0, h) * smoothstep(0.55, 0.8, n.y)
+	# En la nieve y la arena no asoma la roca ni el camino
+	rock *= 1.0 - snow
+	road *= 1.0 - sand
+	return Vector4(road, sand, rock, snow)
 
 
 # ---------------------------------------------------------- árboles y rocas

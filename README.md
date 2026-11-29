@@ -105,3 +105,10 @@ Etapas del mapa: 1. [x] terreno por regiones, montañas, costa, nieve, chunks ·
 - Cada árbol se dibuja con varios niveles de detalle (cerca / medio / lejos / billboard) en celdas de 128 m (`VEG_CELL` en `main.gd`); las distancias están en `_build_tree_lods`.
 - `harvestable.gd` mueve y oculta la instancia en todos los niveles al talar (`lod_refs`).
 - Los materiales del pack se corrigen al cargar: sin colores de vértice (teñían los troncos de azul), sin brillo, follaje con recorte de transparencia y aclarado (`TINT_*`).
+
+## Terreno con detalle (shader)
+
+- El suelo ya no es facetado: `main.gd` arma cada chunk con vértices compartidos, normales suaves y, por vértice, el color de la región (`REGION_COL_STEP`) y los pesos de cada capa (`_terrain_weights`: camino, arena, roca, nieve).
+- `shaders/terrain.gdshader` mezcla las capas con texturas de detalle (pasto con manchas y zonas secas, tierra con piedritas, arena con ondas, roca proyectada desde tres ejes, nieve) y agrega relieve fino. Las dos texturas de ruido las genera `scripts/terrain_material.gd`, sin archivos de imagen.
+- Para ajustar el look: los colores de cada capa están al principio de `fragment()` en el shader y la fuerza del relieve en `bump_grass` / `bump_rock`.
+- La colisión y `height_at` no cambian: la malla usa la misma diagonal que antes.
