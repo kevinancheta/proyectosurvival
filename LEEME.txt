@@ -1,66 +1,19 @@
-INVENTARIO CON ICONOS - entrega 1
-=================================
+ICONOS DE MINERALES
+===================
 
-Que trae este zip
------------------
-  assets/icons/        7 iconos PNG: stick (Palo), log (Tronco), stone (Piedra), ore (Mineral),
-                       axe (Hacha), pickaxe (Pico), hammer (Martillo)
-  scripts/item_db.gd   tabla de objetos: icono, color, cuantos entran por casillero y descripcion
-  scripts/inventory.gd el mismo inventario de siempre (add, get_count, remove, items, changed)
-                       mas slots(), que reparte lo que hay en casilleros
-  scripts/hud.gd       la interfaz sacada de main.gd: reloj, mira, avisos con icono, barra de
-                       herramientas con iconos, mochila rapida y mochila con casilleros (Tab o I)
-  aplicar_cambios_main.py  (opcional) hace solo los cambios de main.gd
+Trae 7 iconos nuevos (roca con vetas) y item_db.gd actualizado para usarlos:
+  assets/icons/ore_iron.png    Hierro   (vetas rojizas)
+  assets/icons/ore_silver.png  Plata    (vetas blancas con destellos)
+  assets/icons/ore_copper.png  Cobre    (vetas naranjas con pátina verde)
+  assets/icons/ore_tin.png     Estaño   (roca azulada, vetas celestes)
+  assets/icons/ore_gold.png    Oro      (vetas y pepitas doradas con destellos)
+  assets/icons/ore_coal.png    Carbón   (vetas negras brillantes)
+  assets/icons/ore_sulfur.png  Azufre   (cristales amarillos)
+  scripts/item_db.gd           igual que el del repo; solo cambia el campo "icon" de cada mineral
 
-IMPORTANTE: no hace falta tocar harvestable.gd, pickup.gd, piece.gd, builder.gd ni build_catalog.gd.
-Los objetos siguen llamandose "Palo", "Tronco", "Piedra" y "Mineral", igual que antes.
-
-Como instalarlo
----------------
-1. Hace una copia de seguridad de tu proyecto (o un commit).
-2. Descomprimi el zip DENTRO de la carpeta del proyecto (donde esta project.godot). Se mezcla con tus
-   carpetas: crea assets/icons/ y agrega item_db.gd y hud.gd a scripts/. Cuando pregunte por
-   scripts/inventory.gd, reemplazalo.
-3. Cambios en scripts/main.gd. Dos opciones:
-
-   A) Automatica (si tenes Python 3): desde la carpeta del proyecto
-          python3 aplicar_cambios_main.py
-      Guarda una copia en scripts/main.gd.bak y no toca nada si algo no coincide.
-
-   B) A mano, son 4 cambios:
-      a. Debajo de la linea
-             const WaterBuilderScript := preload("res://scripts/water_builder.gd")
-         agrega:
-             const HudScript := preload("res://scripts/hud.gd")
-      b. En _ready(), reemplaza la linea  _build_hud()  por estas cuatro (con un tab de sangria):
-             var hud = HudScript.new()
-             hud.name = "Hud"
-             add_child(hud)
-             hud.setup(_player, _day_night)
-      c. BORRA la funcion _process completa (la de "Día %d · %s"). Es obligatorio: ahora el reloj lo
-         actualiza el hud, y si la dejas da error porque _clock_label ya no existe.
-      d. (Recomendado) borra desde "func _build_hud() -> void:" hasta el final del archivo (son las
-         funciones del HUD viejo) y las variables _clock_label, _inv_label, _target_label,
-         _build_label, _msg_box y _slot_styles de arriba.
-
-4. Abri el proyecto en Godot y deja que importe los iconos (la primera vez tarda un momento). Si los
-   iconos aparecen como circulos de colores, es que Godot todavia no los importo: cerra y volve a
-   abrir el proyecto.
-5. Corre el juego (F5) y proba:
-   - Abajo al centro: la barra de herramientas con iconos (1 hacha, 2 pico, 3 martillo).
-   - Abajo a la izquierda: los objetos que llevas, con icono y cantidad.
-   - Tab o I: abre la mochila con casilleros. Pasa el mouse sobre un objeto para ver su descripcion.
-     Para cerrarla: Tab o I otra vez, o un clic afuera de la mochila.
-   - Al recoger algo aparece "+1 Tronco" con su icono.
-   - Corre tus pruebas (godot --headless --path . -s res://tests/build_test.gd y las otras).
-
-Para tener en cuenta
---------------------
-- Los casilleros por ahora son solo de vista: no hay limite de capacidad ni se pueden mover objetos.
-  Eso queda para la entrega 2 (arrastrar objetos, limite de peso o casilleros, cofres con la misma
-  interfaz).
-- Cuantos entran por casillero se cambia en scripts/item_db.gd (campo "stack").
-- Para agregar un objeto nuevo: una entrada en ITEMS y en ORDER (item_db.gd) y su PNG en assets/icons/.
-- Con la mochila abierta el mouse se libera y no se puede golpear; WASD sigue funcionando.
-
-Si algo da error, copia el mensaje rojo completo de la consola de Godot y pasamelo.
+Como instalarlo:
+  1. Descomprimi el zip dentro de la carpeta del proyecto (donde esta project.godot) y reemplaza
+     scripts/item_db.gd.
+  2. Abri el proyecto y deja que Godot importe los iconos nuevos. Si ves circulos de colores en
+     lugar de rocas, cerra y volve a abrir el proyecto.
+  3. (Opcional) borra assets/icons/ore.png: ya no lo usa nadie.
