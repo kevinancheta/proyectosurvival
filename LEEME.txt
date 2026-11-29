@@ -1,19 +1,62 @@
-ICONOS DE MINERALES
-===================
+ROCAS CON VETAS EN EL MUNDO
+===========================
 
-Trae 7 iconos nuevos (roca con vetas) y item_db.gd actualizado para usarlos:
-  assets/icons/ore_iron.png    Hierro   (vetas rojizas)
-  assets/icons/ore_silver.png  Plata    (vetas blancas con destellos)
-  assets/icons/ore_copper.png  Cobre    (vetas naranjas con pátina verde)
-  assets/icons/ore_tin.png     Estaño   (roca azulada, vetas celestes)
-  assets/icons/ore_gold.png    Oro      (vetas y pepitas doradas con destellos)
-  assets/icons/ore_coal.png    Carbón   (vetas negras brillantes)
-  assets/icons/ore_sulfur.png  Azufre   (cristales amarillos)
-  scripts/item_db.gd           igual que el del repo; solo cambia el campo "icon" de cada mineral
+Hasta ahora las rocas con mineral eran una esfera de un solo color. Con esto se ven como los iconos de la
+mochila: roca gris con vetas curvas y pepitas del color del mineral (rojizo = hierro, blanco = plata,
+naranja = cobre, celeste = estaño, dorado = oro, negro = carbón, amarillo = azufre). Los trozos de mineral
+que sueltan al romperse tambien llevan las vetas. Las rocas comunes siguen siendo grises, ahora con un
+moteado suave.
 
-Como instalarlo:
-  1. Descomprimi el zip dentro de la carpeta del proyecto (donde esta project.godot) y reemplaza
-     scripts/item_db.gd.
-  2. Abri el proyecto y deja que Godot importe los iconos nuevos. Si ves circulos de colores en
-     lugar de rocas, cerra y volve a abrir el proyecto.
-  3. (Opcional) borra assets/icons/ore.png: ya no lo usa nadie.
+Que trae
+--------
+  shaders/rock.gdshader      el shader: calcula las vetas con ruido 3D sobre cada roca (cada una tiene las suyas)
+  scripts/rock_material.gd   arma el material y define el color de veta de cada mineral
+  aplicar_cambios.py         (opcional) hace solo los cambios de main.gd y pickup.gd
+  vista_previa_simulada.png  como deberia verse (es una simulacion hecha fuera de Godot: dos rocas por mineral)
+
+Como instalarlo
+---------------
+1. Hace una copia de seguridad o un commit.
+2. Descomprimi el zip dentro de la carpeta del proyecto (donde esta project.godot): agrega
+   shaders/rock.gdshader y scripts/rock_material.gd.
+3. Cambios en scripts/main.gd y scripts/pickup.gd. Dos opciones:
+
+   A) Automatica (si tenes Python 3), desde la carpeta del proyecto:
+          python3 aplicar_cambios.py
+      Guarda copias .bak y no toca nada si algun texto no coincide.
+
+   B) A mano:
+      En scripts/main.gd
+        a. Debajo de  const HudScript := preload("res://scripts/hud.gd")  agrega:
+               const RockMaterialScript := preload("res://scripts/rock_material.gd")
+        b. En _scatter_nature(), en la parte de las rocas, reemplaza la linea
+               rock_color.append(KingdomsScript.ore_color(ore) * g if ore != "" else Color(0.48 * g, 0.47 * g, 0.46 * g))
+           por
+               rock_color.append(RockMaterialScript.instance_color(ore, g))
+        c. Mas abajo reemplaza estas 4 lineas
+               var rock_mat := StandardMaterial3D.new()
+               rock_mat.vertex_color_use_as_albedo = true
+               rock_mat.vertex_color_is_srgb = true
+               rock_mat.roughness = 1.0
+           por una sola
+               var rock_mat := RockMaterialScript.make()
+      En scripts/pickup.gd
+        d. Debajo de  const KingdomsScript := preload("res://scripts/kingdoms.gd")  agrega:
+               const RockMaterialScript := preload("res://scripts/rock_material.gd")
+        e. Al final de _ready(), justo despues de  mi.material_override = mat  agrega:
+               if RockMaterialScript.has_veins(item):
+                   mi.material_override = RockMaterialScript.make_for_ore(item, 4.5)
+           (con un tab de sangria para el if y dos para la linea de adentro)
+
+4. Corre el juego (F5) y busca rocas con mineral: en la Nieve (hierro y plata), el Pinar (cobre), las
+   Baldias (oro, carbon, azufre) y el Pantano (estaño). Rompe una y mira el trozo que suelta.
+5. Corre tus pruebas (tests/kingdoms_test.gd y tests/build_test.gd) para confirmar que todo sigue igual.
+
+Ajustes (en shaders/rock.gdshader, arriba de todo)
+--------------------------------------------------
+  vein_width   0.042   grosor de las vetas (subilo para vetas mas gruesas, bajalo para mas finas)
+  vein_scale   1.2     cuantas vetas hay (mas alto = mas chicas y numerosas)
+  warp_amount  0.55    cuanto se curvan
+Los colores de cada veta estan en scripts/rock_material.gd (VEIN_COLORS).
+
+Si el shader da error, copia el mensaje rojo completo de la consola de Godot y pasamelo.
