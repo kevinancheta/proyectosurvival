@@ -86,11 +86,13 @@ Etapas del mapa: 1. [x] terreno por regiones, montañas, costa, nieve, chunks ·
 
 | Agua | Dónde | Notas |
 |---|---|---|
-| Río Valdor | nace en el Manantial del Valdor (205, -430), baja por el este de las Llanuras Reales | el río grande: 12 a 24 m de ancho; 2 puentes de piedra y 1 de madera |
+| Río Valdor | nace en el Lago Boreal (al pie de las montañas, al norte), pasa junto a la capital y baja al mar | el río grande y navegable: 28 a 48 m de ancho y 3,2 m de calado, pensado para barcos en el futuro; 1 puente de piedra y 1 de madera |
 | Río Hojarasca | nace en el Lago Espejo (Gran Bosque), baja al mar por el oeste | 1 puente de madera |
 | Arroyo Claro | nace en el Lago del Rey (Llanuras), baja al mar | 1 pasarela de madera |
 | Charcas de Fenmoor | marisma del sureste | 4 charcas poco profundas |
 
+- **La capital es una isla:** el Foso de la Capital (anillo de agua de 20 m de ancho) rodea el castillo y se junta con el Valdor. Un muro de piedra con colisión en el borde interior del foso impide entrar vadeando; **el único acceso es el Puente de la Capital**, al sur, por donde llega el camino desde la aldea.
+- **Los barcos del futuro:** el Valdor es navegable desde el Lago Boreal (el puerto del norte, al pie de la escarpa de la cordillera) hasta el mar. Más al norte el terreno sube 35 m en menos de 100 m, demasiado para un río navegable, así que el camino a la Nieve sale de ese puerto por tierra.
 - Los ríos bajan siempre y desembocan en el mar. Se pueden vadear (cauce de 1,4 a 1,8 m, sin colisión en el agua); los puentes tienen colisión y se cruzan caminando.
 - No crecen árboles ni pasto dentro del agua ni en las rampas de los puentes; las rocas sí pueden asomar en la orilla.
 - El agua se define en `water_map.gd` (`RIVERS`, `LAKES`, `BRIDGES`): para mover o agregar uno basta con editar esos datos.
@@ -99,8 +101,8 @@ Etapas del mapa: 1. [x] terreno por regiones, montañas, costa, nieve, chunks ·
 
 **Nombres del agua** (se editan en `scripts/water_map.gd`):
 - Ríos: Río Valdor, Río Hojarasca, Arroyo Claro.
-- Lagos y charcas: Manantial del Valdor (nace el Valdor), Lago Espejo (nace el Hojarasca, Gran Bosque), Lago del Rey (nace el Arroyo Claro, Llanuras Reales) y 4 Charcas de Fenmoor (marisma).
-- Puentes: Puente del Castillo (piedra, Valdor), Puente del Rey (piedra, Valdor), Puente de los Molinos (madera, Valdor), Pasarela del Claro (madera, Arroyo Claro) y Puente del Bosque (madera, Hojarasca).
+- Lagos y charcas: Lago Boreal (nace el Valdor), Foso de la Capital (anillo de agua alrededor del castillo), Lago Espejo (nace el Hojarasca, Gran Bosque), Lago del Rey (nace el Arroyo Claro, Llanuras Reales) y 4 Charcas de Fenmoor (marisma).
+- Puentes: Puente de la Capital (piedra, único acceso a la isla), Puente del Rey (piedra, Valdor), Puente de los Molinos (madera, Valdor), Pasarela del Claro (madera, Arroyo Claro) y Puente del Bosque (madera, Hojarasca).
 - Regiones (de la etapa 1): Cordillera Norte, Sierras del Borde, Gran Bosque de Occidente, Llanuras Reales, Pinar del Este, Tierras Baldías, Marisma de Fenmoor y Costa Sur.
 
 ### Los seis reinos (etapa 3)

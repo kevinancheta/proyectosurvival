@@ -1,7 +1,9 @@
 extends RefCounted
-## Dibuja el agua del mundo (ríos y lagos) y arma los puentes. El diseño está en WaterMap; el terreno ya
+## Dibuja el agua del mundo (ríos, lagos y el foso de la capital) y arma los puentes. El diseño está en WaterMap; el terreno ya
 ## viene excavado por WorldMap.height, así que aquí solo se pone la superficie encima y los puentes.
-##   Water/River_<id>, Water/Lake_<id>   superficies transparentes (sin colisión: se puede vadear)
+##   Water/River_<id>, Lake_<id>, Moat_<id>   superficies transparentes (sin colisión: se puede vadear)
+##   Quays/Quay_<id>                     muro de piedra en el borde interior del foso: sin él se podría vadear
+##                                       el foso y entrar a la isla; así solo se entra por el puente
 ##   Bridges/<nombre>                    puentes con colisión (de piedra o de madera)
 
 const MeshBuilder := preload("res://scripts/mesh_builder.gd")
@@ -12,12 +14,15 @@ const WaterMapScript := preload("res://scripts/water_map.gd")
 const WATER_COLOR := Color(0.11, 0.29, 0.36, 0.78)
 const EDGE_OVERLAP := 1.2        # la superficie se mete bajo la orilla para que no queden huecos
 const LAKE_SIDES := 56
+const MOAT_SIDES := 128
+const QUAY_SIDES := 96
+const QUAY_TOP := 1.4              # el muro sobresale tanto del agua (más que un salto, menos que la cubierta del puente)
 
 
 ## Arma toda el agua. "world" es el nodo principal (necesita height_at) y "parent" donde cuelgan los nodos.
 static func build(world: Node3D, parent: Node3D) -> Dictionary:
 	WorldMapScript.height(0.0, 0.0)   # asegura que el mapa y el agua estén calculados
-	var info := {"rivers": [], "lakes": [], "bridges": []}
+	var info := {"rivers": [], "lakes": [], "moats": [], "bridges": []}
 	var root := Node3D.new()
 	root.name = "Water"
 	parent.add_child(root)
@@ -38,6 +43,21 @@ static func build(world: Node3D, parent: Node3D) -> Dictionary:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mi)
 		info["lakes"].append(mi)
+
+	for id in WaterMapScript.moat_ids():
+		var mi := MeshInstance3D.new()
+		mi.name = "Moat_" + str(id)
+		mi.mesh = moat_mesh(WaterMapScript.moat(id))
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+		info["moats"].append(mi)
+
+	var quays := Node3D.new()
+	quays.name = "Quays"
+	parent.add_child(quays)
+	for id in WaterMapScript.moat_ids():
+		quays.add_child(make_quay(WaterMapScript.moat(id), str(id)))
 
 	var bridges := Node3D.new()
 	bridges.name = "Bridges"
@@ -103,6 +123,45 @@ static func lake_mesh(id: String) -> ArrayMesh:
 	return st.commit()
 
 
+## Anillo de agua del foso, a la altura de su nivel (se mete un poco bajo las dos orillas).
+static func moat_mesh(m: Dictionary) -> ArrayMesh:
+	var c: Vector2 = m["c"]
+	var level: float = m["level"]
+	var r_in: float = float(m["r"]) - float(m["w"]) - EDGE_OVERLAP
+	var r_out: float = float(m["r"]) + float(m["w"]) + EDGE_OVERLAP
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in MOAT_SIDES:
+		var a0 := TAU * i / MOAT_SIDES
+		var a1 := TAU * (i + 1) / MOAT_SIDES
+		var d0 := Vector2(cos(a0), sin(a0))
+		var d1 := Vector2(cos(a1), sin(a1))
+		var i0 := c + d0 * r_in
+		var o0 := c + d0 * r_out
+		var i1 := c + d1 * r_in
+		var o1 := c + d1 * r_out
+		_quad(st, Vector3(i0.x, level, i0.y), Vector3(o0.x, level, o0.y), Vector3(i1.x, level, i1.y), Vector3(o1.x, level, o1.y))
+	return st.commit()
+
+
+## Muro de piedra con colisión en el borde interior del foso (donde empieza la isla). Sobresale QUAY_TOP del
+## agua y baja hasta el fondo. El puente de la capital pasa por encima.
+static func make_quay(m: Dictionary, id: String) -> Node3D:
+	var c: Vector2 = m["c"]
+	var level: float = m["level"]
+	var r: float = float(m["r"]) - float(m["w"]) + 0.6
+	var base_y: float = level - float(m["depth"]) - 0.4
+	var height: float = level + QUAY_TOP - base_y
+	var seg_len := TAU * r / QUAY_SIDES + 0.4
+	var b := MeshBuilder.new(77)
+	for i in QUAY_SIDES:
+		var a := TAU * (i + 0.5) / QUAY_SIDES
+		var p := c + Vector2(cos(a), sin(a)) * r
+		var basis := Basis(Vector3.UP, atan2(-cos(a), -sin(a)))
+		b.box(Transform3D(basis, Vector3(p.x, base_y + height * 0.5, p.y)), Vector3(seg_len, height, 1.4), MedievalFactory.STONE)
+	return b.build("Quay_" + id)
+
+
 static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
 	# a, b: lado izquierdo y derecho del tramo anterior; c, d: los del tramo siguiente
 	for v in [a, c, b, b, c, d]:
@@ -122,6 +181,8 @@ static func make_bridge(world: Node3D, spec: Dictionary) -> Node3D:
 	var depth: float = spec["depth"]
 	var stone: bool = spec["kind"] == "stone"
 	var deck_w := 4.2 if stone else 3.0
+	if float(spec.get("deck_w", 0.0)) > 0.0:
+		deck_w = float(spec["deck_w"])
 	var rise := 2.0 if stone else 1.4        # altura de la cubierta sobre el agua
 	var ramp := 0.20 if stone else 0.16      # pendiente de las rampas
 	var water_half := w + 1.5                # hasta aquí la cubierta es plana (sobre el agua y la orilla)

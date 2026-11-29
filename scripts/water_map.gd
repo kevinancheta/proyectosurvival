@@ -27,10 +27,10 @@ const NO_RIVER := 100000.0
 ## lake: si nace de un lago, la superficie arranca al nivel de ese lago.
 const RIVERS := {
 	"rio_valdor": {
-		"name": "Río Valdor", "w0": 6.0, "w1": 12.0, "bank": 10.0, "depth": 1.8, "lake": "manantial_valdor",
+		"name": "Río Valdor", "w0": 14.0, "w1": 24.0, "bank": 12.0, "depth": 3.2, "lake": "lago_boreal",
 		"pts": [
-			Vector2(205, -430), Vector2(205, -380), Vector2(205, -320), Vector2(215, -230), Vector2(230, -130),
-			Vector2(225, -30), Vector2(215, 70), Vector2(190, 170), Vector2(170, 280), Vector2(150, 390),
+			Vector2(205, -420), Vector2(208, -340), Vector2(220, -250), Vector2(234, -190), Vector2(238, -130),
+			Vector2(232, -60), Vector2(215, 70), Vector2(190, 170), Vector2(170, 280), Vector2(150, 390),
 			Vector2(130, 500), Vector2(110, 610), Vector2(95, 700), Vector2(85, 790), Vector2(80, 900),
 		],
 	},
@@ -54,7 +54,7 @@ const RIVERS := {
 
 ## Lagos. center / radius (elipse en metros), depth: profundidad en el centro.
 const LAKES := {
-	"manantial_valdor": {"name": "Manantial del Valdor", "center": Vector2(205, -430), "radius": Vector2(26, 20), "depth": 2.5},
+	"lago_boreal": {"name": "Lago Boreal", "center": Vector2(205, -420), "radius": Vector2(95, 55), "depth": 7.0},
 	"lago_espejo": {"name": "Lago Espejo", "center": Vector2(-500, -150), "radius": Vector2(75, 55), "depth": 4.5},
 	"lago_rey": {"name": "Lago del Rey", "center": Vector2(-120, -260), "radius": Vector2(95, 65), "depth": 4.0},
 	"charca_fenmoor_1": {"name": "Charca de Fenmoor", "center": Vector2(520, 560), "radius": Vector2(45, 30), "depth": 1.2},
@@ -63,10 +63,21 @@ const LAKES := {
 	"charca_fenmoor_4": {"name": "Charca de Fenmoor", "center": Vector2(655, 565), "radius": Vector2(26, 20), "depth": 1.0},
 }
 
-## Puentes. near: punto aproximado; el puente se coloca en el punto del río más cercano.
+## Fosos: un anillo de agua alrededor de un lugar (la capital). center / radius: el centro y el radio del
+## eje del anillo; half_width: medio ancho; river: el río con el que se junta (el foso toma su nivel de agua
+## en el punto de ese río más cercano a "near"). El Valdor pasa tangente al anillo, así que se juntan.
+const MOATS := {
+	"foso_capital": {
+		"name": "Foso de la Capital", "center": Vector2(125, -130), "radius": 100.0, "half_width": 10.0,
+		"bank": 12.0, "depth": 3.0, "river": "rio_valdor", "near": Vector2(238, -130),
+	},
+}
+
+## Puentes. near: punto aproximado; el puente se coloca en el punto del río más cercano. Los del foso llevan
+## moat (el foso) y angle (grados, 0 = este, 90 = sur): la capital tiene UN solo puente de entrada.
 ## kind: "stone" (piedra, con pilares y parapetos) o "wood" (madera, con barandas).
 const BRIDGES := [
-	{"name": "Puente del Castillo", "river": "rio_valdor", "near": Vector2(230, -130), "kind": "stone"},
+	{"name": "Puente de la Capital", "moat": "foso_capital", "angle": 104.0, "kind": "stone", "deck_w": 6.0},
 	{"name": "Puente del Rey", "river": "rio_valdor", "near": Vector2(215, 60), "kind": "stone"},
 	{"name": "Puente de los Molinos", "river": "rio_valdor", "near": Vector2(150, 390), "kind": "wood"},
 	{"name": "Pasarela del Claro", "river": "arroyo_claro", "near": Vector2(-240, 90), "kind": "wood"},
@@ -84,6 +95,8 @@ static var _rivers := {}        # id -> {pts, surf, wid, params, index}
 static var _river_list: Array = []
 static var _lakes := {}         # id -> {c, r, level, depth, rmin}
 static var _lake_list: Array = []
+static var _moats := {}         # id -> {c, r, w, level, depth, bank, name}
+static var _moat_list: Array = []
 static var _bridges: Array = []
 
 # resultado de la última consulta a la grilla (para no crear un arreglo en cada llamada)
@@ -119,7 +132,40 @@ static func build(natural: Callable) -> void:
 		_make_river(id, k, natural)
 		_river_list.append(id)
 		k += 1
+	for id in MOATS:
+		_make_moat(id)
 	_place_bridges()
+
+
+# ------------------------------------------------------------------ foso
+
+static func _make_moat(id: String) -> void:
+	var def: Dictionary = MOATS[id]
+	var rv: Dictionary = _rivers[def["river"]]
+	var pts: PackedVector2Array = rv["pts"]
+	var near: Vector2 = def["near"]
+	var best := 0
+	var best_d := 1e18
+	for i in pts.size():
+		var d := pts[i].distance_squared_to(near)
+		if d < best_d:
+			best_d = d
+			best = i
+	var surf: PackedFloat32Array = rv["surf"]
+	_moats[id] = {
+		"c": def["center"], "r": float(def["radius"]), "w": float(def["half_width"]), "level": float(surf[best]),
+		"depth": float(def["depth"]), "bank": float(def["bank"]), "name": def["name"],
+	}
+	_moat_list.append(_moats[id])
+
+
+static func moat_ids() -> Array:
+	return MOATS.keys()
+
+
+## {c, r, w, level, depth, bank, name} del foso, o {} si no existe.
+static func moat(id: String) -> Dictionary:
+	return _moats.get(id, {})
 
 
 # ------------------------------------------------------------------ lagos
@@ -376,6 +422,23 @@ static func carve(x: float, z: float, h: float) -> float:
 			lh = lerpf(level + 0.05, h, smoothstep(0.0, beff, out_m))
 		out = lh if not touched else minf(out, lh)
 		touched = true
+	for m in _moat_list:
+		var mc: Vector2 = m["c"]
+		var dr := absf(Vector2(x, z).distance_to(mc) - float(m["r"]))
+		var mw: float = m["w"]
+		var ml: float = m["level"]
+		var mh := h
+		if dr <= mw:
+			var q := dr / mw
+			mh = ml - float(m["depth"]) * (1.0 - q * q)
+		else:
+			var excess := clampf(absf(h - ml), 0.0, MAX_EXCESS)
+			var beff := float(m["bank"]) + BANK_SLOPE * excess
+			if dr >= mw + beff:
+				continue
+			mh = lerpf(ml + 0.1, h, smoothstep(mw, mw + beff, dr))
+		out = mh if not touched else minf(out, mh)
+		touched = true
 	return out
 
 
@@ -394,6 +457,9 @@ static func water_distance(x: float, z: float) -> float:
 		if absf(x - c.x) > rmax or absf(z - c.y) > rmax:
 			continue
 		best = minf(best, (_lake_d(l, x, z) - 1.0) * float(l["rmin"]))
+	for m in _moat_list:
+		var mc: Vector2 = m["c"]
+		best = minf(best, absf(Vector2(x, z).distance_to(mc) - float(m["r"])) - float(m["w"]))
 	return best
 
 
@@ -415,6 +481,10 @@ static func surface_at(x: float, z: float) -> float:
 			continue
 		if _lake_d(l, x, z) < 1.0:
 			return l["level"]
+	for m in _moat_list:
+		var mc: Vector2 = m["c"]
+		if absf(Vector2(x, z).distance_to(mc) - float(m["r"])) < float(m["w"]):
+			return m["level"]
 	return -1e9
 
 
@@ -423,6 +493,18 @@ static func surface_at(x: float, z: float) -> float:
 static func _place_bridges() -> void:
 	_bridges.clear()
 	for def in BRIDGES:
+		if def.has("moat"):
+			var m: Dictionary = _moats[def["moat"]]
+			var a := deg_to_rad(float(def["angle"]))
+			var radial := Vector2(cos(a), sin(a))
+			var mc: Vector2 = m["c"]
+			_bridges.append({
+				"name": def["name"], "kind": def["kind"], "moat": def["moat"], "river": "",
+				"pos": mc + radial * float(m["r"]), "dir": -radial,   # de afuera hacia el centro
+				"half_width": float(m["w"]), "surface": float(m["level"]), "depth": float(m["depth"]),
+				"deck_w": float(def.get("deck_w", 0.0)),
+			})
+			continue
 		var rv: Dictionary = _rivers.get(def["river"], {})
 		if rv.is_empty():
 			continue

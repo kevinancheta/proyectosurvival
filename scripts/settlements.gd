@@ -23,7 +23,7 @@ const ROAD := [
 ]
 
 ## Puestos de vigilancia aislados.
-const OUTPOSTS := [Vector2(-95.0, -70.0), Vector2(-140.0, 80.0), Vector2(40.0, -150.0)]
+const OUTPOSTS := [Vector2(-95.0, -70.0), Vector2(-140.0, 80.0), Vector2(-20.0, -175.0)]
 
 ## Círculos ocupados por construcciones: Vector3(x, z, radio). Se llena en build().
 static var _footprints: Array = []
