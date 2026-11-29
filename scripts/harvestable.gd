@@ -17,7 +17,8 @@ const POWER := {
 var kind: String = "tree"        # "tree", "rock" o "bush"
 var item_drop: String = "Tronco" # lo que suelta un árbol al caer (los finos sueltan palos)
 var stick_drops: int = 0         # palos extra al caer
-var ore_drops: int = 0           # mineral de hierro extra al romper una roca
+var ore_drops: int = 0           # mineral extra al romper una roca
+var ore_item: String = "Hierro"  # qué mineral es (depende del reino: hierro, plata, oro...)
 var label: String = ""           # texto al apuntarle (si está vacío se usa el de siempre)
 var max_hp: float = 6.0          # golpes que aguanta con la herramienta adecuada
 var hp: float = 6.0
@@ -186,7 +187,7 @@ func _chip(away: Vector3) -> void:
 
 	if broken:
 		for i in ore_drops:
-			_drop("Mineral", global_position + toward_player * 1.2 + Vector3(0.0, 1.2 + i * 0.3, 0.0),
+			_drop(ore_item, global_position + toward_player * 1.2 + Vector3(0.0, 1.2 + i * 0.3, 0.0),
 				toward_player * 1.2 + Vector3(randf_range(-0.7, 0.7), 2.5, randf_range(-0.7, 0.7)))
 		_busy = true
 		collision_layer = 0

@@ -17,6 +17,7 @@ const SEED := 20260609        # semilla fija del mundo
 const CLEARING_RADIUS := 25.0 # claro plano donde aparece el jugador
 
 const WaterMapScript := preload("res://scripts/water_map.gd")   # ríos, lagos y puentes
+const KingdomsScript := preload("res://scripts/kingdoms.gd")     # los seis reinos y sus recursos
 
 ## Regiones del suelo. "center" y "radius" definen una elipse; los bordes se mezclan suavemente.
 ## trees / rocks / ore / grass: densidades 0..1 (ore = proporción de rocas con mineral).
@@ -186,6 +187,36 @@ static func region_at(x: float, z: float) -> String:
 	return best
 
 
+## Reino al que pertenece el punto (x, z): "corona", "nieve", "bosque", "pinar", "baldias" o "pantano".
+## Cada región del suelo es de un reino; las sierras de los bordes y la costa se reparten entre los vecinos.
+static func kingdom_at(x: float, z: float) -> String:
+	match region_at(x, z):
+		"cordillera_norte": return "nieve"
+		"bosque_oeste": return "bosque"
+		"bosque_este": return "pinar"
+		"baldias": return "baldias"
+		"marisma": return "pantano"
+		"montanas_borde":
+			if x < 0.0:
+				return "bosque"
+			if z < -200.0:
+				return "baldias"
+			return "pinar" if z < 400.0 else "pantano"
+		"costa_sur":
+			return "corona" if x < 300.0 else "pantano"
+		_: return "corona"
+
+
+static func kingdom_name(id: String) -> String:
+	return KingdomsScript.kingdom_name(id)
+
+
+## Mineral que lleva una roca en (x, z) según el reino, con r de 0 a 1 para elegir entre los suyos.
+## Devuelve "" si el reino no tiene vetas.
+static func ore_item(x: float, z: float, r: float) -> String:
+	return KingdomsScript.pick_ore(kingdom_at(x, z), r)
+
+
 static func region_name(id: String) -> String:
 	if REGIONS.has(id):
 		return REGIONS[id]["name"]
@@ -293,7 +324,8 @@ static func rock_density(x: float, z: float, h: float) -> float:
 ## Proporción de rocas que llevan mineral.
 static func ore_chance(x: float, z: float) -> float:
 	var p := Vector2(x, z)
-	return lerpf(blend(p, "ore"), 0.5, mountain_mask(p))
+	var base := lerpf(blend(p, "ore"), 0.5, mountain_mask(p))
+	return clampf(base * float(KingdomsScript.KINGDOMS[kingdom_at(x, z)]["ore_scale"]), 0.0, 0.9)
 
 
 static func grass_density(x: float, z: float, h: float) -> float:

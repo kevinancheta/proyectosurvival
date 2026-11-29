@@ -22,7 +22,7 @@ func _init() -> void:
 	_check("el jugador tiene constructor", b != null)
 	_check("costos de paja del piso: 8 palos", C.cost("floor", 0) == {"Palo": 8})
 	_check("costos del piso: madera, piedra, metal",
-		C.cost("floor", 1) == {"Tronco": 7} and C.cost("floor", 2) == {"Piedra": 10} and C.cost("floor", 3) == {"Mineral": 6})
+		C.cost("floor", 1) == {"Tronco": 7} and C.cost("floor", 2) == {"Piedra": 10} and C.cost("floor", 3) == {"Hierro": 6})
 
 	player.global_position = Vector3(0.0, main.height_at(0.0, 0.0) + 0.5, 0.0)
 	player.rotation = Vector3.ZERO
@@ -53,7 +53,7 @@ func _init() -> void:
 	_check("se pagaron 7 troncos", player.inventory.get_count("Tronco") == 0)
 	player.inventory.add("Piedra", 10)
 	_check("mejora a piedra", floor_piece.try_upgrade(player) == "" and floor_piece.tier == 2)
-	player.inventory.add("Mineral", 6)
+	player.inventory.add("Hierro", 6)
 	_check("mejora a metal", floor_piece.try_upgrade(player) == "" and floor_piece.tier == 3)
 	_check("en metal ya no mejora", floor_piece.try_upgrade(player) != "" and not floor_piece.can_upgrade())
 	_check("el metal aguanta más", floor_piece.hp > 200.0, "hp=%.0f" % floor_piece.hp)
@@ -134,6 +134,7 @@ func _init() -> void:
 	await physics_frame
 	_check("un arbusto suelta 2 palos de un golpe", get_nodes_in_group("pickups").size() == n0 + 2)
 	var ore = sample["ore"]
+	var ore_name: String = ore.ore_item
 	var n1 := get_nodes_in_group("pickups").size()
 	for i in 12:
 		if is_instance_valid(ore):
@@ -142,7 +143,7 @@ func _init() -> void:
 	var items := {}
 	for pk in get_nodes_in_group("pickups"):
 		items[pk.item] = int(items.get(pk.item, 0)) + 1
-	_check("la roca con mineral suelta mineral", items.get("Mineral", 0) == 2, str(items))
+	_check("la roca con mineral suelta su mineral (%s)" % ore_name, items.get(ore_name, 0) == 2, str(items))
 
 	print("TODO OK" if _fails == 0 else "HAY %d FALLAS" % _fails)
 	quit(_fails)

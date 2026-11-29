@@ -2,6 +2,8 @@ extends RigidBody3D
 ## Objeto suelto en el suelo (tronco o piedra). Se recoge acercándose.
 ## Para crear uno: instanciar, poner "item" y agregarlo a la escena.
 
+const KingdomsScript := preload("res://scripts/kingdoms.gd")
+
 const PICK_RADIUS := 1.5      # a esta distancia del jugador se recoge
 const MAGNET_RADIUS := 3.0    # a esta distancia empieza a ir hacia el jugador
 
@@ -61,7 +63,7 @@ func _ready() -> void:
 		sph.rings = 3
 		mi.mesh = sph
 		mi.scale = Vector3(1.0, 0.8, 0.9)
-		mat.albedo_color = Color(0.72, 0.38, 0.24) if item == "Mineral" else Color(0.52, 0.51, 0.50)
+		mat.albedo_color = KingdomsScript.ore_color(item) if KingdomsScript.ORE_COLORS.has(item) else Color(0.52, 0.51, 0.50)
 		var ball := SphereShape3D.new()
 		ball.radius = 0.2
 		cs.shape = ball

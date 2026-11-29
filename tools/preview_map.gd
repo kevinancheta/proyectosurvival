@@ -1,8 +1,9 @@
 extends SceneTree
-## Dibuja una vista aérea del mapa (regiones + relieve + agua + puentes) en /tmp/mapa.png y muestra estadísticas.
+## Dibuja una vista aérea del mapa (regiones + relieve + agua + puentes + reinos) en /tmp/mapa.png y muestra estadísticas.
 ##   godot --headless --path . -s res://tools/preview_map.gd
 const WM := preload("res://scripts/world_map.gd")
 const WaterMap := preload("res://scripts/water_map.gd")
+const K := preload("res://scripts/kingdoms.gd")
 func _init() -> void:
 	var n := 500
 	var img := Image.create(n, n, false, Image.FORMAT_RGB8)
@@ -51,6 +52,7 @@ func _init() -> void:
 			var hu := hs[maxi(j - 1, 0) * n + i]
 			var shade := clampf(0.5 + ((h - hl) + (h - hu)) * -0.11, 0.25, 1.15)
 			var col: Color = base * shade
+			col = col.lerp(K.KINGDOMS[WM.kingdom_at(x, z)]["color"], 0.30)   # tinte del reino
 			if h >= WM.SEA_LEVEL and WM.is_water(x, z):
 				col = Color(0.20, 0.48, 0.72) * clampf(shade, 0.8, 1.1)   # ríos y lagos
 			img.set_pixel(i, j, col)
@@ -62,6 +64,14 @@ func _init() -> void:
 		for dj in range(-2, 3):
 			for di in range(-2, 3):
 				img.set_pixel(clampi(bi + di, 0, n - 1), clampi(bj + dj, 0, n - 1), Color(0.9, 0.1, 0.1))
+	# Sedes de los reinos: cuadrados blancos de 7 x 7 píxeles.
+	for id in K.ids():
+		var sp: Vector2 = K.KINGDOMS[id]["seat"]
+		var si := int((sp.x + half) / step)
+		var sj := int((sp.y + half) / step)
+		for dj in range(-3, 4):
+			for di in range(-3, 4):
+				img.set_pixel(clampi(si + di, 0, n - 1), clampi(sj + dj, 0, n - 1), Color(1, 1, 1))
 	img.save_png("/tmp/mapa.png")
 	for pt in [Vector2(0, 0), Vector2(70, 35), Vector2(125, -130), Vector2(-600, 50), Vector2(640, 110), Vector2(560, 610), Vector2(640, -470), Vector2(120, -900), Vector2(-300, 900), Vector2(700, 800), Vector2(-960, 0)]:
 		print(pt, " -> ", WM.region_at(pt.x, pt.y), "  h=", snappedf(WM.height(pt.x, pt.y), 0.1))

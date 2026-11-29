@@ -11,6 +11,7 @@ const WorldMapScript := preload("res://scripts/world_map.gd")
 const PackTreesScript := preload("res://scripts/pack_trees.gd")
 const TerrainMaterial := preload("res://scripts/terrain_material.gd")
 const WaterBuilderScript := preload("res://scripts/water_builder.gd")
+const KingdomsScript := preload("res://scripts/kingdoms.gd")
 
 const WORLD_SIZE := WorldMapScript.WORLD_SIZE   # metros por lado (2000 = 2 x 2 km)
 const CELL_STEP := 4.0      # metros por cuadro del terreno (más chico = más detalle y más lento)
@@ -549,7 +550,7 @@ func _scatter_nature() -> void:
 	var rock_xf: Array[Transform3D] = []
 	var rock_radius: Array[float] = []
 	var rock_color: Array = []
-	var rock_ore: Array[bool] = []
+	var rock_ore: Array[String] = []        # mineral de cada roca ("" = roca común); depende del reino
 	var rocks := 0
 	attempts = 0
 	while rocks < ROCK_COUNT and attempts < ROCK_COUNT * 20:
@@ -567,10 +568,13 @@ func _scatter_nature() -> void:
 		var basis := Basis(Vector3.UP, randf() * TAU) * Basis.from_scale(Vector3(sx, sy, sz))
 		rock_xf.append(Transform3D(basis, Vector3(x, y + sy * 0.3, z)))
 		rock_radius.append(maxf(sx, sz) * 0.85)
-		var is_ore := randf() < WorldMapScript.ore_chance(x, z)   # roca con mineral: más oscura y rojiza
-		rock_ore.append(is_ore)
+		# Roca con mineral: el tipo depende del reino (hierro, plata, cobre, oro...) y tiñe la roca.
+		var ore := ""
+		if randf() < WorldMapScript.ore_chance(x, z):
+			ore = WorldMapScript.ore_item(x, z, randf())
+		rock_ore.append(ore)
 		var g := randf_range(0.92, 1.05)
-		rock_color.append(Color(0.40 * g, 0.27 * g, 0.24 * g) if is_ore else Color(0.48 * g, 0.47 * g, 0.46 * g))
+		rock_color.append(KingdomsScript.ore_color(ore) * g if ore != "" else Color(0.48 * g, 0.47 * g, 0.46 * g))
 		rocks += 1
 
 	var rock_mesh := SphereMesh.new()
@@ -589,9 +593,10 @@ func _scatter_nature() -> void:
 		h.kind = "rock"
 		h.max_hp = ROCK_HITS
 		h.drops = ROCK_DROPS
-		if rock_ore[i]:
+		if rock_ore[i] != "":
 			h.ore_drops = 2
-			h.label = "Picar roca con mineral"
+			h.ore_item = rock_ore[i]
+			h.label = "Picar roca con " + rock_ore[i].to_lower()
 		h.mm = rock_mm
 		h.index = i
 		h.xf = rock_xf[i]

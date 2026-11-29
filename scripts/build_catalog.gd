@@ -10,7 +10,7 @@ const CELL := 3.0
 const WALL_H := 2.6
 
 const TIERS := ["Paja", "Madera", "Piedra", "Metal"]
-const TIER_ITEM := ["Palo", "Tronco", "Piedra", "Mineral"]   # con qué se paga cada nivel
+const TIER_ITEM := ["Palo", "Tronco", "Piedra", "Hierro"]   # con qué se paga cada nivel
 const TIER_HP := [0.5, 1.0, 2.5, 4.0]                        # cuánto aguanta cada nivel
 const TIER_COST := [1.0, 0.8, 1.2, 0.7]                      # multiplicador del costo base
 

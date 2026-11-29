@@ -1,7 +1,7 @@
 extends RefCounted
 ## Tabla de objetos del juego: cómo se ve cada uno en la mochila (icono, color) y cuántos entran en un casillero.
 ## Las claves son los mismos nombres que ya usan la recolección y la construcción ("Tronco", "Palo", "Piedra",
-## "Mineral"), así que no hace falta tocar ningún otro script. Para agregar un objeto nuevo: sumalo a ITEMS
+## "Hierro", "Plata", etc.), así que no hace falta tocar ningún otro script. Para agregar un objeto nuevo: sumalo a ITEMS
 ## (y a ORDER) y poné su icono en assets/icons/.
 
 const ICON_DIR := "res://assets/icons/"
@@ -14,12 +14,24 @@ const ITEMS := {
 		"desc": "Madera de los árboles. Sirve para mejorar piezas a madera y para fogatas y cofres."},
 	"Piedra": {"icon": "stone", "stack": 30, "color": Color(0.52, 0.51, 0.50),
 		"desc": "Sale de las rocas. Sirve para mejorar piezas a piedra y para fogatas."},
-	"Mineral": {"icon": "ore", "stack": 20, "color": Color(0.72, 0.38, 0.24),
-		"desc": "Sale de las rocas rojizas. Sirve para mejorar piezas a metal."},
+	"Hierro": {"icon": "ore", "stack": 20, "color": Color(0.40, 0.27, 0.24),
+		"desc": "Mineral de la Nieve y, en poca cantidad, de la Corona. Sirve para mejorar piezas a metal."},
+	"Plata": {"icon": "ore", "stack": 20, "color": Color(0.62, 0.66, 0.72),
+		"desc": "Mineral de la Nieve. Un metal valioso."},
+	"Cobre": {"icon": "ore", "stack": 20, "color": Color(0.55, 0.36, 0.22),
+		"desc": "Mineral del Pinar."},
+	"Estaño": {"icon": "ore", "stack": 20, "color": Color(0.50, 0.52, 0.50),
+		"desc": "Mineral del Pantano."},
+	"Oro": {"icon": "ore", "stack": 20, "color": Color(0.72, 0.58, 0.20),
+		"desc": "Mineral de las Baldías. Muy valioso."},
+	"Carbón": {"icon": "ore", "stack": 30, "color": Color(0.14, 0.14, 0.15),
+		"desc": "Mineral de las Baldías."},
+	"Azufre": {"icon": "ore", "stack": 20, "color": Color(0.72, 0.68, 0.22),
+		"desc": "Mineral de las Baldías."},
 }
 
 ## Orden en que aparecen en la mochila (los que no estén acá van al final, por nombre).
-const ORDER := ["Palo", "Tronco", "Piedra", "Mineral"]
+const ORDER := ["Palo", "Tronco", "Piedra", "Hierro", "Plata", "Cobre", "Estaño", "Oro", "Carbón", "Azufre"]
 
 const TOOLS := {
 	"axe": {"name": "Hacha", "icon": "axe", "color": Color(0.60, 0.62, 0.66)},
