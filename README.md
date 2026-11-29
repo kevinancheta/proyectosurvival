@@ -54,11 +54,6 @@ La primera vez Godot tarda un momento en importar el proyecto. Si aparece algún
 - `scripts/world_map.gd`: el diseño del mundo: regiones, relieve, costa, nieve y densidades de árboles, rocas y pasto por región. Lo usa `main.gd`.
 - `tools/preview_map.gd`: dibuja el mapa visto desde arriba.
 - `tests/world_test.gd`: prueba el mapa (regiones, relieve, costa, chunks, vegetación): `godot --headless --path . -s res://tests/world_test.gd`.
-- `scripts/water_map.gd`: el agua del mundo como datos: ríos, lagos y sitios de puentes. WorldMap la usa para excavar el terreno.
-- `scripts/water_builder.gd`: dibuja las superficies de agua y arma los puentes (piedra y madera, con colisión).
-- `scripts/kingdoms.gd`: los seis reinos como datos (sede, minerales, materiales y animales). `WorldMap.kingdom_at(x, z)` dice de qué reino es un punto.
-- `tests/kingdoms_test.gd`: prueba los reinos y el reparto del mineral: `godot --headless --path . -s res://tests/kingdoms_test.gd`.
-- `tests/water_test.gd`: prueba el agua (ríos hasta el mar, orillas, vegetación, puentes que se cruzan caminando): `godot --headless --path . -s res://tests/water_test.gd`.
 - `scripts/day_night.gd`: ciclo de día y noche (dura 10 minutos reales por día).
 
 ## El mundo (Reino de Valdoria)
@@ -80,48 +75,7 @@ Para ver el mapa desde arriba: `godot --headless --path . -s res://tools/preview
 
 El terreno se arma en 400 chunks de 100 m (cuadros de 4 m). `height_at(x, z)` lee una grilla ya calculada con la misma triangulación que la malla, así que coincide exactamente con lo que se pisa. La carga completa tarda unos segundos.
 
-Etapas del mapa: 1. [x] terreno por regiones, montañas, costa, nieve, chunks · 2. [x] ríos, lagos y puentes · 3. [x] seis reinos con bioma, materiales y animales propios (los animales son solo datos por ahora) · 4. [ ] capital, muralla, caminos · 5. [ ] castillos secundarios, aldeas, bandidos, ruinas, cuevas · 6. [ ] pulido visual y rendimiento.
-
-### Agua (etapa 2)
-
-| Agua | Dónde | Notas |
-|---|---|---|
-| Río Valdor | nace en el Lago Boreal (al pie de las montañas, al norte), pasa junto a la capital y baja al mar | el río grande y navegable: 28 a 48 m de ancho y 3,2 m de calado, pensado para barcos en el futuro; 1 puente de piedra y 1 de madera |
-| Río Hojarasca | nace en el Lago Espejo (Gran Bosque), baja al mar por el oeste | 1 puente de madera |
-| Arroyo Claro | nace en el Lago del Rey (Llanuras), baja al mar | 1 pasarela de madera |
-| Charcas de Fenmoor | marisma del sureste | 4 charcas poco profundas |
-
-- **La capital es una isla:** el Foso de la Capital (anillo de agua de 20 m de ancho) rodea el castillo y se junta con el Valdor. Un muro de piedra con colisión en el borde interior del foso impide entrar vadeando; **el único acceso es el Puente de la Capital**, al sur, por donde llega el camino desde la aldea.
-- **Los barcos del futuro:** el Valdor es navegable desde el Lago Boreal (el puerto del norte, al pie de la escarpa de la cordillera) hasta el mar. Más al norte el terreno sube 35 m en menos de 100 m, demasiado para un río navegable, así que el camino a la Nieve sale de ese puerto por tierra.
-- Los ríos bajan siempre y desembocan en el mar. Se pueden vadear (cauce de 1,4 a 1,8 m, sin colisión en el agua); los puentes tienen colisión y se cruzan caminando.
-- No crecen árboles ni pasto dentro del agua ni en las rampas de los puentes; las rocas sí pueden asomar en la orilla.
-- El agua se define en `water_map.gd` (`RIVERS`, `LAKES`, `BRIDGES`): para mover o agregar uno basta con editar esos datos.
-- En el mapa de `tools/preview_map.gd` el agua sale en azul y los puentes en rojo.
-- Pendiente de esta etapa: nadar y la velocidad dentro del agua.
-
-**Nombres del agua** (se editan en `scripts/water_map.gd`):
-- Ríos: Río Valdor, Río Hojarasca, Arroyo Claro.
-- Lagos y charcas: Lago Boreal (nace el Valdor), Foso de la Capital (anillo de agua alrededor del castillo), Lago Espejo (nace el Hojarasca, Gran Bosque), Lago del Rey (nace el Arroyo Claro, Llanuras Reales) y 4 Charcas de Fenmoor (marisma).
-- Puentes: Puente de la Capital (piedra, único acceso a la isla), Puente del Rey (piedra, Valdor), Puente de los Molinos (madera, Valdor), Pasarela del Claro (madera, Arroyo Claro) y Puente del Bosque (madera, Hojarasca).
-- Regiones (de la etapa 1): Cordillera Norte, Sierras del Borde, Gran Bosque de Occidente, Llanuras Reales, Pinar del Este, Tierras Baldías, Marisma de Fenmoor y Costa Sur.
-
-### Los seis reinos (etapa 3)
-
-El rey vive en la capital de la Corona. Los otros cinco reinos le pagan tributo y pueden rebelarse para derrocarlo (el sistema de rey y tributo es de una etapa posterior; el mapa ya sabe de qué reino es cada lugar).
-
-| Reino | Dónde | Minerales | Otros materiales | Animales (datos para la etapa de supervivencia) |
-|---|---|---|---|---|
-| Corona (capital) | Llanuras Reales y costa sur | Hierro (poco) | Trigo, lino, arcilla, piedra de cantera | Oveja, vaca, caballo, gallina |
-| Nieve | Cordillera Norte | Hierro, Plata | Piedra dura, pieles | Lobo, oso, alce, cabra de montaña, zorro |
-| Bosque | Gran Bosque de Occidente y sierras del oeste | ninguno | Madera de roble y abedul, resina, hierbas | Ciervo, jabalí, conejo, zorro, lobo del bosque |
-| Pinar | Pinar del Este y sierras del este | Cobre | Madera de pino, brea | Oso, lince, alce, lobo |
-| Baldías | Tierras Baldías (noreste) | Oro, Carbón, Azufre | Piedra roja | Buitre, serpiente, escorpión, chacal |
-| Pantano | Marisma de Fenmoor y costa del sureste | Estaño | Turba, juncos, hierbas raras | Cocodrilo, serpiente, rana, jabalí de pantano |
-
-- Las rocas con veta llevan el mineral de su reino y cambian de color (hierro rojizo, plata clara, carbón oscuro, oro y azufre amarillos...). La Nieve y las Baldías son las más ricas.
-- El nivel Metal de la construcción ahora se paga con **Hierro**, que solo hay en la Nieve y (poco) en la Corona: hay que viajar o comerciar.
-- Las sedes de los castillos de cada reino están definidas en `scripts/kingdoms.gd` (`seat`); el de la Corona ya existe, los demás se construyen en la etapa 5.
-- Todo se edita en `scripts/kingdoms.gd`.
+Etapas del mapa: 1. [x] terreno por regiones, montañas, costa, nieve, chunks · 2. [ ] ríos, lagos y puentes · 3. [ ] vegetación y zonas de recursos afinadas por bioma · 4. [ ] capital, muralla, caminos · 5. [ ] castillos secundarios, aldeas, bandidos, ruinas, cuevas · 6. [ ] pulido visual y rendimiento.
 
 ## Plan
 
@@ -135,14 +89,14 @@ El rey vive en la capital de la Corona. Los otros cinco reinos le pagan tributo 
 ## Construcción (tecla 3, martillo) — estilo Rust
 - Rueda del mouse o Q: elegir pieza. R: girar. Clic izquierdo: colocarla (siempre de **paja**, se paga al instante).
 - Clic derecho apuntando a una pieza: mejorarla al siguiente nivel: paja → madera → piedra → metal.
-- Cada nivel se paga con un material: Paja = Palos, Madera = Troncos, Piedra = Piedras, Metal = Hierro.
+- Cada nivel se paga con un material: Paja = Palos, Madera = Troncos, Piedra = Piedras, Metal = Mineral.
 - Piso y pared (base 8): 8 palos / 7 troncos / 10 piedras / 6 mineral. Puerta y empalizada (base 6), techo (base 8). Fogata (2 troncos + 3 piedras) y cofre (5 troncos) no se mejoran.
 - Aguante: paja ×0.5, madera ×1, piedra ×2.5, metal ×4. Hacha o pico rompen la pieza y devuelven la mitad de su costo.
 - E: abrir/cerrar puertas y usar el cofre (guarda todo o saca todo).
 
 ## Recursos
 - Palos: arbustos (1 golpe), árboles finos (2 golpes) y también los árboles normales.
-- Troncos: árboles normales. Piedras: rocas. Minerales: las rocas con veta (pico). El tipo depende del reino: Hierro, Plata, Cobre, Oro, Carbón, Azufre y Estaño (ver Reinos).
+- Troncos: árboles normales. Piedras: rocas. Mineral: las rocas rojizas (pico).
 
 ## Árboles realistas (pack de modelos)
 
@@ -165,3 +119,15 @@ El rey vive en la capital de la Corona. Los otros cinco reinos le pagan tributo 
 - `make_palisade` ahora arma estacas de troncos con la punta tallada y travesaños.
 - `MeshBuilder` aprendió a marcar cada cara con un material (`K_WOOD`, `K_THATCH`, `K_PLANKS`, `K_STONE`) y tiene `log_x` (tronco redondo) y `stake` (estaca con punta). Las estructuras que no usan materiales (el castillo, las torres) siguen con colores lisos como antes.
 - `shaders/building.gdshader` dibuja esos materiales con texturas generadas por código (veta de madera, hebras de paja, juntas de tablones, piedras con mortero, anillos en las testas).
+
+## Casas: alquiler, puertas y candado (etapa 1)
+
+Las 7 casas de la aldea empiezan **libres y con la puerta abierta**, para que cualquiera las recorra.
+
+- **Cartel de alquiler** junto a cada puerta: `[E]` alquila (50 monedas, 7 días de juego), renueva el alquiler o repone la puerta si la rompieron (20 troncos). Una casa por persona. Al vencer, la casa vuelve a ser libre.
+- **Puerta con bisagras** (`scripts/door.gd`): `[E]` abre y cierra. Al alquilar, la casa recibe un **candado antiguo** de hierro, la puerta queda cerrada y te dan la **llave** (`Llave de la casa N`). El inquilino cierra con `[E]` y queda trabada.
+- **Para entrar a una casa ajena**: las puertas son **muy duras**: tienen 3000 de vida y el **hacha** (15 de daño) tarda unos 200 golpes, casi 2 minutos seguidos; el pico (5) mucho más. La **ganzúa** (mantener `[E]` unos 15 s mirando la puerta, con 6 % por segundo de que se rompa) abre la cerradura sin romperla. Las puertas de casas libres no se rompen.
+- `scripts/property_manager.gd` guarda todo el estado (quién alquila, hasta cuándo, llaves). Está pensado para que más adelante estas funciones pasen a ser pedidos al servidor.
+- El jugador arranca con 120 monedas y 3 ganzúas **solo para probar** (`_spawn_player` en `main.gd`).
+- Prueba automática: `godot --headless --path . -s res://tests/door_test.gd`.
+- Falta (próximas etapas): explosivos, que el dueño se entere del intento de entrada, qué se pierde al raidear, y moneda real.
