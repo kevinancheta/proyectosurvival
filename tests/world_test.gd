@@ -38,9 +38,9 @@ func _init() -> void:
 		for i in 40:
 			var x := -850.0 + i * 42.0
 			var z := -600.0 + j * 30.0
-			if z < WM.coast_start(x) - 60.0 and WM.height(x, z) < WM.SEA_LEVEL:
+			if z < WM.coast_start(x) - 60.0 and WM.height(x, z) < WM.SEA_LEVEL and not WM.is_water(x, z):
 				wet += 1
-	_check("tierra adentro nunca queda bajo el agua", wet == 0, str(wet))
+	_check("tierra adentro nunca queda bajo el agua (salvo ríos y lagos)", wet == 0, str(wet))
 
 	# --- el mundo cargado
 	var t0 := Time.get_ticks_msec()

@@ -1,7 +1,8 @@
 extends SceneTree
-## Dibuja una vista aérea del mapa (regiones + relieve) en /tmp/mapa.png y muestra estadísticas.
+## Dibuja una vista aérea del mapa (regiones + relieve + agua + puentes) en /tmp/mapa.png y muestra estadísticas.
 ##   godot --headless --path . -s res://tools/preview_map.gd
 const WM := preload("res://scripts/world_map.gd")
+const WaterMap := preload("res://scripts/water_map.gd")
 func _init() -> void:
 	var n := 500
 	var img := Image.create(n, n, false, Image.FORMAT_RGB8)
@@ -26,7 +27,7 @@ func _init() -> void:
 			var z2 := -half + j * step
 			if absf(x2) < 900.0 and z2 < WM.coast_start(x2) - 60.0 and z2 > -700.0:
 				inland += 1
-				if hs[j * n + i] < WM.SEA_LEVEL:
+				if hs[j * n + i] < WM.SEA_LEVEL and not WM.is_water(x2, z2):
 					wet += 1
 	print("puntos tierra adentro bajo el nivel del mar: ", wet, " de ", inland)
 	for j in n:
@@ -49,7 +50,18 @@ func _init() -> void:
 			var hl := hs[j * n + maxi(i - 1, 0)]
 			var hu := hs[maxi(j - 1, 0) * n + i]
 			var shade := clampf(0.5 + ((h - hl) + (h - hu)) * -0.11, 0.25, 1.15)
-			img.set_pixel(i, j, base * shade)
+			var col: Color = base * shade
+			if h >= WM.SEA_LEVEL and WM.is_water(x, z):
+				col = Color(0.20, 0.48, 0.72) * clampf(shade, 0.8, 1.1)   # ríos y lagos
+			img.set_pixel(i, j, col)
+	# Puentes: puntos rojos de 5 x 5 píxeles.
+	for b in WaterMap.bridges():
+		var bp: Vector2 = b["pos"]
+		var bi := int((bp.x + half) / step)
+		var bj := int((bp.y + half) / step)
+		for dj in range(-2, 3):
+			for di in range(-2, 3):
+				img.set_pixel(clampi(bi + di, 0, n - 1), clampi(bj + dj, 0, n - 1), Color(0.9, 0.1, 0.1))
 	img.save_png("/tmp/mapa.png")
 	for pt in [Vector2(0, 0), Vector2(70, 35), Vector2(125, -130), Vector2(-600, 50), Vector2(640, 110), Vector2(560, 610), Vector2(640, -470), Vector2(120, -900), Vector2(-300, 900), Vector2(700, 800), Vector2(-960, 0)]:
 		print(pt, " -> ", WM.region_at(pt.x, pt.y), "  h=", snappedf(WM.height(pt.x, pt.y), 0.1))

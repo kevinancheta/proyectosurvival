@@ -16,6 +16,8 @@ const SEA_LEVEL := -2.0
 const SEED := 20260609        # semilla fija del mundo
 const CLEARING_RADIUS := 25.0 # claro plano donde aparece el jugador
 
+const WaterMapScript := preload("res://scripts/water_map.gd")   # ríos, lagos y puentes
+
 ## Regiones del suelo. "center" y "radius" definen una elipse; los bordes se mezclan suavemente.
 ## trees / rocks / ore / grass: densidades 0..1 (ore = proporción de rocas con mineral).
 const REGIONS := {
@@ -91,6 +93,8 @@ static func _ensure() -> void:
 	_coast.seed = SEED + 4
 	_coast.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_coast.frequency = 0.0035
+	# El agua se calcula sobre el terreno natural (sin agua): ver natural_height.
+	WaterMapScript.build(natural_height)
 
 
 # ------------------------------------------------------------- máscaras
@@ -190,8 +194,14 @@ static func region_name(id: String) -> String:
 
 # ---------------------------------------------------------------- relieve
 
-## Altura natural del terreno (sin aplanar para construcciones).
+## Altura del terreno con los ríos y lagos ya excavados (sin aplanar para construcciones).
 static func height(x: float, z: float) -> float:
+	_ensure()
+	return WaterMapScript.carve(x, z, natural_height(x, z))
+
+
+## Altura natural del terreno: relieve y costa, sin ríos ni lagos (con eso se calcula el agua).
+static func natural_height(x: float, z: float) -> float:
 	_ensure()
 	var p := Vector2(x, z)
 
@@ -237,6 +247,17 @@ static func _beach(x: float, z: float) -> float:
 	return smoothstep(coast_start(x) - 150.0, coast_start(x) - 40.0, z)
 
 
+## 0 en el agua y en las rampas de los puentes, 1 a partir de "full" metros de la orilla.
+## "start" es la distancia a la orilla (en metros) donde empieza a crecer.
+static func _shore_clear(x: float, z: float, start: float, full: float) -> float:
+	if WaterMapScript.near_bridge(x, z, 2.0):
+		return 0.0
+	var wd := WaterMapScript.water_distance(x, z)
+	if wd >= WaterMapScript.NO_RIVER:
+		return 1.0
+	return smoothstep(start, full, wd)
+
+
 static func tree_density(x: float, z: float, h: float) -> float:
 	var p := Vector2(x, z)
 	var mm := mountain_mask(p)
@@ -245,6 +266,7 @@ static func tree_density(x: float, z: float, h: float) -> float:
 	d *= smoothstep(SEA_LEVEL + 1.0, SEA_LEVEL + 5.0, h)     # nada bajo el agua ni en la orilla
 	if z > 400.0:
 		d *= 1.0 - _beach(x, z)
+	d *= _shore_clear(x, z, 0.5, 4.0)                        # ni en el agua ni pegado a la orilla
 	return d
 
 
@@ -264,6 +286,7 @@ static func rock_density(x: float, z: float, h: float) -> float:
 	var p := Vector2(x, z)
 	var d := lerpf(blend(p, "rocks"), 1.0, smoothstep(0.0, 0.6, mountain_mask(p)))
 	d *= smoothstep(SEA_LEVEL + 0.5, SEA_LEVEL + 3.0, h)
+	d *= _shore_clear(x, z, -0.5, 1.5)                       # las rocas sí pueden asomar en la orilla
 	return d
 
 
@@ -280,4 +303,30 @@ static func grass_density(x: float, z: float, h: float) -> float:
 	d *= smoothstep(SEA_LEVEL + 1.0, SEA_LEVEL + 5.0, h)
 	if z > 400.0:
 		d *= 1.0 - _beach(x, z)
+	d *= _shore_clear(x, z, 0.3, 2.5)
 	return d
+
+
+# ------------------------------------------------------------------ agua
+
+## Distancia en metros a la orilla del agua más cercana (negativa dentro del agua; enorme si no hay agua cerca).
+static func water_distance(x: float, z: float) -> float:
+	_ensure()
+	return WaterMapScript.water_distance(x, z)
+
+
+## true si (x, z) está dentro del agua o sobre un puente o sus rampas (ahí no va vegetación ni nada suelto).
+static func blocked_by_water(x: float, z: float) -> bool:
+	_ensure()
+	return WaterMapScript.near_bridge(x, z, 2.0) or WaterMapScript.water_distance(x, z) < 0.4
+
+
+static func is_water(x: float, z: float) -> bool:
+	_ensure()
+	return WaterMapScript.is_water(x, z)
+
+
+## Altura de la superficie del agua en (x, z), o -1e9 si ahí no hay agua (el mar no cuenta).
+static func water_surface(x: float, z: float) -> float:
+	_ensure()
+	return WaterMapScript.surface_at(x, z)

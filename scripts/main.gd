@@ -10,6 +10,7 @@ const SettlementsScript := preload("res://scripts/settlements.gd")
 const WorldMapScript := preload("res://scripts/world_map.gd")
 const PackTreesScript := preload("res://scripts/pack_trees.gd")
 const TerrainMaterial := preload("res://scripts/terrain_material.gd")
+const WaterBuilderScript := preload("res://scripts/water_builder.gd")
 
 const WORLD_SIZE := WorldMapScript.WORLD_SIZE   # metros por lado (2000 = 2 x 2 km)
 const CELL_STEP := 4.0      # metros por cuadro del terreno (más chico = más detalle y más lento)
@@ -35,6 +36,7 @@ var _heights := PackedFloat32Array()   # altura del terreno en cada vértice de 
 var _grid_n := 0                       # vértices por lado de la grilla
 var _site_heights: Array[float] = []   # altura plana de cada zona de Settlements.SITES
 var settlement_info := {}              # lo que devuelve Settlements.build (casas, castillo, etc.)
+var water_info := {}                   # lo que devuelve WaterBuilder.build (ríos, lagos y puentes)
 var _day_night
 var _player
 var _harvest_root: Node3D
@@ -77,6 +79,7 @@ func _ready() -> void:
 	_build_sea()
 	_build_boundary()
 	settlement_info = SettlementsScript.build(self, self)
+	water_info = WaterBuilderScript.build(self, self)
 	_scatter_nature()
 	_scatter_grass()
 	_spawn_player()
@@ -323,6 +326,12 @@ func _terrain_weights(x: float, z: float, h: float, n: Vector3) -> Vector4:
 	if z > 500.0:
 		var coast := WorldMapScript.coast_start(x)
 		sand = smoothstep(coast - 150.0, coast - 60.0, z) * (1.0 - smoothstep(WorldMapScript.SEA_LEVEL + 3.0, WorldMapScript.SEA_LEVEL + 7.0, h))
+	# Agua: fondo y orilla mojada de arena (se ve a través del agua), barro un poco más afuera
+	var wd := WorldMapScript.water_distance(x, z)
+	if wd < 6.0:
+		var bed := 1.0 - smoothstep(-0.5, 1.0, wd)
+		sand = maxf(sand, bed)
+		road = maxf(road, (1.0 - smoothstep(0.5, 6.0, wd)) * 0.8 * (1.0 - bed))
 	# Roca: las pendientes y las alturas grandes (las montañas)
 	var rock := maxf(1.0 - smoothstep(0.70, 0.88, n.y), smoothstep(55.0, 100.0, h))
 	# Nieve en las cumbres, sobre todo en lo llano
@@ -494,7 +503,7 @@ func _scatter_nature() -> void:
 		attempts += 1
 		var x := randf_range(-limit, limit)
 		var z := randf_range(-limit, limit)
-		if Vector2(x, z).length() < 10.0 or SettlementsScript.blocked(x, z, 1.0):
+		if Vector2(x, z).length() < 10.0 or SettlementsScript.blocked(x, z, 1.0) or WorldMapScript.blocked_by_water(x, z):
 			continue
 		if _forest_noise.get_noise_2d(x, z) < -0.25:
 			continue
