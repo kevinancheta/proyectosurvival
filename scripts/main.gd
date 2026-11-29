@@ -13,6 +13,7 @@ const TerrainMaterial := preload("res://scripts/terrain_material.gd")
 const WaterBuilderScript := preload("res://scripts/water_builder.gd")
 const KingdomsScript := preload("res://scripts/kingdoms.gd")
 const HudScript := preload("res://scripts/hud.gd")
+const PropertyManagerScript := preload("res://scripts/property_manager.gd")
 
 const WORLD_SIZE := WorldMapScript.WORLD_SIZE   # metros por lado (2000 = 2 x 2 km)
 const CELL_STEP := 4.0      # metros por cuadro del terreno (más chico = más detalle y más lento)
@@ -40,6 +41,7 @@ var _site_heights: Array[float] = []   # altura plana de cada zona de Settlement
 var settlement_info := {}              # lo que devuelve Settlements.build (casas, castillo, etc.)
 var water_info := {}                   # lo que devuelve WaterBuilder.build (ríos, lagos y puentes)
 var _day_night
+var property_manager             # alquiler de las casas de la aldea (property_manager.gd)
 var _player
 var _harvest_root: Node3D
 
@@ -65,6 +67,10 @@ func _ready() -> void:
 
 	_day_night = DayNightScript.new()
 	add_child(_day_night)
+	property_manager = PropertyManagerScript.new()
+	property_manager.name = "Propiedades"
+	property_manager.day_night = _day_night
+	add_child(property_manager)
 
 	_harvest_root = Node3D.new()
 	_harvest_root.name = "Harvestables"
@@ -87,7 +93,7 @@ func _ready() -> void:
 	var hud = HudScript.new()
 	hud.name = "Hud"
 	add_child(hud)
-	hud.setup(_player, _day_night)
+	hud.setup(_player, _day_night, property_manager)
 	randomize()
 
 
@@ -724,3 +730,6 @@ func _spawn_player() -> void:
 	_player.name = "Player"
 	_player.position = Vector3(0.0, height_at(0.0, 0.0) + 2.0, 0.0)
 	add_child(_player)
+	# Equipo de prueba para las casas: monedas para alquilar y ganzúas para forzar cerraduras
+	_player.inventory.add("Moneda", 120)
+	_player.inventory.add("Ganzúa", 3)

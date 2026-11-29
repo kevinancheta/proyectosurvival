@@ -26,12 +26,16 @@ const ITEMS := {
 		"desc": "Mineral de las Baldías. Muy valioso."},
 	"Carbón": {"icon": "ore_coal", "stack": 30, "color": Color(0.14, 0.14, 0.15),
 		"desc": "Mineral de las Baldías."},
+	"Moneda": {"icon": "", "stack": 100, "color": Color(0.85, 0.72, 0.25),
+		"desc": "Sirve para alquilar casas."},
+	"Ganzúa": {"icon": "", "stack": 5, "color": Color(0.55, 0.55, 0.58),
+		"desc": "Abre cerraduras ajenas despacio (mantén E). Se puede romper."},
 	"Azufre": {"icon": "ore_sulfur", "stack": 20, "color": Color(0.72, 0.68, 0.22),
 		"desc": "Mineral de las Baldías."},
 }
 
 ## Orden en que aparecen en la mochila (los que no estén acá van al final, por nombre).
-const ORDER := ["Palo", "Tronco", "Piedra", "Hierro", "Plata", "Cobre", "Estaño", "Oro", "Carbón", "Azufre"]
+const ORDER := ["Palo", "Tronco", "Piedra", "Hierro", "Plata", "Cobre", "Estaño", "Oro", "Carbón", "Azufre", "Moneda", "Ganzúa"]
 
 const TOOLS := {
 	"axe": {"name": "Hacha", "icon": "axe", "color": Color(0.60, 0.62, 0.66)},
@@ -48,6 +52,9 @@ static var _cache: Dictionary = {}
 static func info(item: String) -> Dictionary:
 	if ITEMS.has(item):
 		return ITEMS[item]
+	if item.begins_with("Llave de la casa"):
+		return {"icon": "", "stack": 1, "color": Color(0.80, 0.68, 0.30),
+			"desc": "Abre y cierra la puerta de tu casa alquilada."}
 	return {"icon": "", "stack": DEFAULT_STACK, "color": DEFAULT_COLOR, "desc": ""}
 
 

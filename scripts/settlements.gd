@@ -4,6 +4,8 @@ extends RefCounted
 ## es la segunda coordenada de cada Vector2.
 
 const MedievalFactory := preload("res://scripts/medieval_factory.gd")
+const DoorScript := preload("res://scripts/door.gd")
+const RentSignScript := preload("res://scripts/rent_sign.gd")
 
 const VILLAGE := Vector2(70.0, 35.0)
 const CASTLE := Vector2(125.0, -130.0)
@@ -116,8 +118,26 @@ static func build(world: Node3D, parent: Node3D) -> Dictionary:
 		var hz: float = h[1]
 		var hw: float = h[2]
 		var hd: float = h[3]
-		var house := MedievalFactory.make_cabin(100 + i, hw, hd, h[4])
+		var pm = world.get("property_manager")   # sin gestor de casas, la puerta queda fija y abierta
+		var house := MedievalFactory.make_cabin(100 + i, hw, hd, h[4], pm == null)
 		_place(village, house, Vector3(hx, 0.0, hz), atan2(-hx, -hz))
+		if pm != null:
+			# Puerta con bisagras y cartel de alquiler. Las casas empiezan libres y abiertas, para que todos las vean.
+			var dd: Dictionary = house.get_meta("door")
+			var id: int = pm.houses.size()
+			var door = DoorScript.new()
+			door.manager = pm
+			door.house_id = id
+			var sg = RentSignScript.new()
+			sg.manager = pm
+			sg.house_id = id
+			pm.register(door, sg)
+			house.add_child(door)
+			door.position = dd["hinge"]
+			door.setup(float(dd["w"]), float(dd["h"]))
+			house.add_child(sg)
+			sg.position = dd["sign"]
+			sg.setup()
 		_footprints.append(Vector3(VILLAGE.x + hx, VILLAGE.y + hz, maxf(hw, hd) * 0.5 + 3.5))
 		info["houses"].append(house)
 		# Barril y cajas del lado contrario a la puerta

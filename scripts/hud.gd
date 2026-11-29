@@ -32,7 +32,7 @@ var _hotbar_styles := {}
 var _open := false
 
 
-func setup(player, day_night) -> void:
+func setup(player, day_night, property_manager = null) -> void:
 	_player = player
 	_day_night = day_night
 	layer = 1
@@ -46,6 +46,8 @@ func setup(player, day_night) -> void:
 	_player.collected.connect(_on_collected)
 	_player.tool_changed.connect(_refresh_hotbar)
 	_player.builder.notice.connect(_show_message)
+	if property_manager != null:
+		property_manager.notice.connect(_show_message)   # avisos de alquiler, llaves y puertas
 	_player.builder.info_changed.connect(func(t: String): _build_label.text = t)
 	_player.inventory.changed.connect(_refresh_inventory)
 	_refresh_hotbar(_player.current_tool)

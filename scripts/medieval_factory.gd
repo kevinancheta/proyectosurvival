@@ -205,7 +205,7 @@ const IRON := Color(0.10, 0.10, 0.11)
 ## Cabaña de troncos horizontales con techo de paja, base de piedra y puerta de tablones. Se puede entrar por la
 ## puerta (igual que make_house). Con upper = true es más alta, con altillo y una ventanita en el hastial.
 ## Guarda en los metadatos "door_x" (dónde está la puerta en el frente, a lo largo de X) y "size".
-static func make_cabin(seed_value: int, w: float = 6.0, d: float = 5.0, upper: bool = false) -> Node3D:
+static func make_cabin(seed_value: int, w: float = 6.0, d: float = 5.0, upper: bool = false, with_door_leaf: bool = true) -> Node3D:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var b := MeshBuilder.new(seed_value)
@@ -275,12 +275,13 @@ static func make_cabin(seed_value: int, w: float = 6.0, d: float = 5.0, upper: b
 		var sxx: float = sx
 		b.box(xf(sxx, y0 + door_h * 0.5, zf + 0.02), Vector3(0.14, door_h, wt + 0.08), WOOD.darkened(0.1), false, MeshBuilder.K_WOOD, 1)
 	b.box(xf(door_x, y0 + door_h + 0.07, zf + 0.02), Vector3(door_w + 0.3, 0.16, wt + 0.08), WOOD.darkened(0.1), false, MeshBuilder.K_WOOD, 0)
-	var hinge := Transform3D(Basis(Vector3.UP, 1.75), Vector3(xr, y0 + (door_h - 0.1) * 0.5, d * 0.5 + 0.06))
-	var leaf := hinge * Transform3D(Basis.IDENTITY, Vector3(-(door_w - 0.1) * 0.5, 0.0, 0.0))
-	b.box(leaf, Vector3(door_w - 0.12, door_h - 0.12, 0.06), WOOD.lightened(0.02), false, MeshBuilder.K_PLANKS, 1)
-	for sy in [-0.55, 0.55]:
-		var syy: float = sy
-		b.box(leaf * xf(0.0, syy, 0.04), Vector3(door_w - 0.14, 0.09, 0.03), IRON, false)
+	if with_door_leaf:
+		var hinge := Transform3D(Basis(Vector3.UP, 1.75), Vector3(xr, y0 + (door_h - 0.1) * 0.5, d * 0.5 + 0.06))
+		var leaf := hinge * Transform3D(Basis.IDENTITY, Vector3(-(door_w - 0.1) * 0.5, 0.0, 0.0))
+		b.box(leaf, Vector3(door_w - 0.12, door_h - 0.12, 0.06), WOOD.lightened(0.02), false, MeshBuilder.K_PLANKS, 1)
+		for sy in [-0.55, 0.55]:
+			var syy: float = sy
+			b.box(leaf * xf(0.0, syy, 0.04), Vector3(door_w - 0.14, 0.09, 0.03), IRON, false)
 	b.box(xf(door_x, 0.04, d * 0.5 + 0.5), Vector3(door_w + 0.5, 0.1, 0.9), STONE, false, MeshBuilder.K_STONE)
 
 	# ---- Ventanas: marco, hueco oscuro y postigos abiertos
@@ -326,6 +327,9 @@ static func make_cabin(seed_value: int, w: float = 6.0, d: float = 5.0, upper: b
 	var root := b.build("House")
 	root.set_meta("door_x", door_x)
 	root.set_meta("size", Vector2(w, d))
+	# Datos de la puerta, para armarla aparte (puerta con bisagras, ver door.gd): la bisagra está a la derecha del hueco.
+	root.set_meta("door", {"hinge": Vector3(xr, y0 + (door_h - 0.1) * 0.5, zf), "w": door_w, "h": door_h,
+		"sign": Vector3(clampf(door_x - side * (door_w * 0.5 + 0.95), -w * 0.5 + 0.5, w * 0.5 - 0.5), 0.0, d * 0.5 + 0.7)})
 	return root
 
 

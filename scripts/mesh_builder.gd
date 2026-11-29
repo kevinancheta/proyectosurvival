@@ -13,6 +13,7 @@ const K_THATCH := 2     # paja
 const K_PLANKS := 3     # tablones
 const K_STONE := 4      # piedra con mortero
 const K_ENDGRAIN := 5   # testa del tronco
+const K_IRON := 6       # hierro viejo, con óxido
 
 var st := SurfaceTool.new()
 var colliders: Array = []        # cada uno: {"type": "box"|"cyl", "xf": Transform3D, ...}
@@ -78,7 +79,7 @@ func _face_uv(local: Vector3, n: Vector3, kind: int, grain: int, off: Vector2) -
 		na = 2
 	var ia := 0 if na != 0 else 1
 	var ib := 2 if na != 2 else 1
-	if kind == K_STONE:
+	if kind == K_STONE or kind == K_IRON:
 		return [kind, Vector2(local[ia], local[ib]) + off]
 	if grain == na or kind == K_ENDGRAIN:
 		return [K_ENDGRAIN, Vector2(local[ia], local[ib])]      # la cara es la testa de la pieza
@@ -182,7 +183,7 @@ func extrude(t: Transform3D, pts: PackedVector2Array, thick: float, col: Color, 
 
 
 ## Tronco horizontal con la veta a lo largo de la X local de t, con normales suaves y testas en los extremos.
-func log_x(t: Transform3D, length: float, radius: float, col: Color, sides: int = 8, caps: bool = true) -> void:
+func log_x(t: Transform3D, length: float, radius: float, col: Color, sides: int = 8, caps: bool = true, kind: int = K_WOOD) -> void:
 	textured = true
 	var off := _rng_uv.randf() * 40.0
 	var f := _face_color(col, Vector3.RIGHT)
@@ -199,20 +200,21 @@ func log_x(t: Transform3D, length: float, radius: float, col: Color, sides: int 
 		var v0 := a0 * radius + off
 		var v1 := a1 * radius + off
 		var want := (n0 + n1).normalized()
-		_tri(p00, p01, p11, f, want, [[K_WOOD, Vector2(-hl + off, v0)], [K_WOOD, Vector2(hl + off, v0)], [K_WOOD, Vector2(hl + off, v1)]], [n0, n0, n1])
-		_tri(p00, p11, p10, f, want, [[K_WOOD, Vector2(-hl + off, v0)], [K_WOOD, Vector2(hl + off, v1)], [K_WOOD, Vector2(-hl + off, v1)]], [n0, n1, n1])
+		_tri(p00, p01, p11, f, want, [[kind, Vector2(-hl + off, v0)], [kind, Vector2(hl + off, v0)], [kind, Vector2(hl + off, v1)]], [n0, n0, n1])
+		_tri(p00, p11, p10, f, want, [[kind, Vector2(-hl + off, v0)], [kind, Vector2(hl + off, v1)], [kind, Vector2(-hl + off, v1)]], [n0, n1, n1])
 	if caps:
 		for sgn in [-1.0, 1.0]:
 			var sg: float = sgn
 			var ctr := t * Vector3(sg * hl, 0.0, 0.0)
 			var nc := t.basis * Vector3(sg, 0.0, 0.0)
 			var fc := _face_color(col, Vector3.RIGHT)
+			var kc := K_ENDGRAIN if kind == K_WOOD else kind
 			for i in sides:
 				var a0 := TAU * i / sides
 				var a1 := TAU * (i + 1) / sides
 				var q0 := t * Vector3(sg * hl, cos(a0) * radius, sin(a0) * radius)
 				var q1 := t * Vector3(sg * hl, cos(a1) * radius, sin(a1) * radius)
-				_tri(ctr, q0, q1, fc, nc, [[K_ENDGRAIN, Vector2.ZERO], [K_ENDGRAIN, Vector2(cos(a0), sin(a0)) * radius], [K_ENDGRAIN, Vector2(cos(a1), sin(a1)) * radius]])
+				_tri(ctr, q0, q1, fc, nc, [[kc, Vector2.ZERO], [kc, Vector2(cos(a0), sin(a0)) * radius], [kc, Vector2(cos(a1), sin(a1)) * radius]])
 
 
 ## Estaca vertical con la punta tallada (empalizadas). La base está en t.origin.
