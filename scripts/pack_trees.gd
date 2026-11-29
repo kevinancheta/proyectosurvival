@@ -8,13 +8,15 @@ const DIR := "res://assets/trees/"
 const TINT_NEAR := Color(1.7, 2.0, 1.35)
 const TINT_FAR := Color(1.15, 1.4, 0.95)
 const TINT_BROADLEAF := Color(1.05, 1.3, 0.8)
-## Orden = tipos de árbol 0..4 de main.gd (0-2 coníferas, 3-4 frondosos). "height" = altura media en metros.
+## Orden = tipos de árbol 0..4 de main.gd (0-2 coníferas, 3-4 frondosos). "height" = altura media en metros,
+## "trunk" = radio del tronco en metros (para el tocón, los troncos sueltos y la colisión), "wood" = color de la madera,
+## "drops" = troncos que suelta al talarlo (cambia con el tamaño de cada árbol).
 const SET := [
-	{"file": "Picea_Abies_B.glb", "height": 20.0},
-	{"file": "Douglas_Fir_B.glb", "height": 24.0},
-	{"file": "Scoth_Pine_B.glb", "height": 22.0},
-	{"file": "Oak_A.glb", "height": 15.0, "broadleaf": true},
-	{"file": "Birch_A.glb", "height": 13.0, "broadleaf": true},
+	{"file": "Picea_Abies_B.glb", "height": 20.0, "trunk": 0.58, "wood": Color(0.46, 0.31, 0.19), "drops": 6},
+	{"file": "Douglas_Fir_B.glb", "height": 24.0, "trunk": 0.25, "wood": Color(0.52, 0.32, 0.20), "drops": 7},
+	{"file": "Scoth_Pine_B.glb", "height": 22.0, "trunk": 0.44, "wood": Color(0.60, 0.38, 0.20), "drops": 6},
+	{"file": "Oak_A.glb", "height": 15.0, "trunk": 0.77, "broadleaf": true, "wood": Color(0.40, 0.29, 0.18), "drops": 8},
+	{"file": "Birch_A.glb", "height": 13.0, "trunk": 0.17, "broadleaf": true, "wood": Color(0.88, 0.85, 0.78), "drops": 5},
 ]
 
 
@@ -25,11 +27,17 @@ static func available() -> bool:
 	return true
 
 
-## Devuelve, por cada árbol de SET: {"lods": [Mesh cerca, Mesh medio, ...], "billboard": Mesh, "scale", "trunk_radius"}.
+## Devuelve, por cada árbol de SET: {"lods": [Mesh cerca, Mesh medio, ...], "billboard": Mesh, "scale", "trunk_radius"
+## (colisión), "trunk_raw" (grosor real sin escalar), "wood_color" (color de sus troncos), "drops" (troncos base)}.
 static func load_all() -> Array:
 	var out: Array = []
 	for e in SET:
-		out.append(_load_one(DIR + String(e["file"]), float(e["height"]), bool(e.get("broadleaf", false))))
+		var d := _load_one(DIR + String(e["file"]), float(e["height"]), bool(e.get("broadleaf", false)))
+		d["trunk_raw"] = float(e["trunk"]) / float(d["scale"])      # radio sin escalar: se multiplica por el tamaño de cada árbol
+		d["trunk_radius"] = clampf(float(e["trunk"]), 0.25, 1.0)    # colisión
+		d["wood_color"] = e["wood"]
+		d["drops"] = int(e["drops"])
+		out.append(d)
 	return out
 
 
@@ -65,7 +73,7 @@ static func _load_one(path: String, target_height: float, broadleaf: bool) -> Di
 	var near: Mesh = meshes[0]
 	var h := maxf(near.get_aabb().size.y, 0.1)
 	var sc := target_height / h
-	return {"lods": meshes, "billboard": billboard, "scale": sc, "trunk_radius": clampf(_trunk_radius(near) * sc, 0.25, 1.0)}
+	return {"lods": meshes, "billboard": billboard, "scale": sc}
 
 
 ## Copia la malla y arregla sus materiales: los colores de vértice del pack (viento/oclusión) teñían los
@@ -87,14 +95,3 @@ static func _fix_mesh(src: Mesh, tint: Color) -> Mesh:
 				m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
 			mesh.surface_set_material(s, m)
 	return mesh
-
-
-## Radio del tronco cerca del suelo (primera superficie = corteza), para la colisión.
-static func _trunk_radius(mesh: Mesh) -> float:
-	var r := 0.0
-	var arr := mesh.surface_get_arrays(0)
-	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-	for v in verts:
-		if v.y > 0.4 and v.y < 1.6:
-			r = maxf(r, Vector2(v.x, v.z).length())
-	return r

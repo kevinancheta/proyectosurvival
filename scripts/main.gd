@@ -372,7 +372,7 @@ func _scatter_nature() -> void:
 		tints[kind].append(tint)
 		tree_records.append({
 			"kind": kind, "index": xforms[kind].size() - 1,
-			"xf": xform, "tint": tint, "shape": shape,
+			"xf": xform, "tint": tint, "shape": shape, "s": s,
 		})
 		placed += 1
 
@@ -398,6 +398,7 @@ func _scatter_nature() -> void:
 			h.drops = 4
 			h.item_drop = "Palo"
 			h.label = "Talar árbol fino (palos)"
+			h.trunk_radius = 0.16 * float(r["s"])   # tocón fino, como el tronco
 		else:
 			h.max_hp = TREE_HITS
 			h.drops = TREE_DROPS[k]
@@ -408,6 +409,12 @@ func _scatter_nature() -> void:
 		h.mesh = meshes[k]
 		h.material = tree_mat
 		h.tint = r["tint"]
+		if not pack.is_empty() and k < 5:
+			var pk: Dictionary = pack[k]
+			var rel := float(r["s"]) / float(pk["scale"])     # tamaño de este árbol respecto al promedio
+			h.drops = maxi(3, roundi(float(pk["drops"]) * rel))   # más grande = más troncos
+			h.trunk_radius = float(pk["trunk_raw"]) * float(r["s"])
+			h.wood_color = pk["wood_color"]
 		if not lod_info.is_empty() and lod_info[ri] != null:
 			var refs: Array = lod_info[ri]
 			h.mm = refs[0][0]

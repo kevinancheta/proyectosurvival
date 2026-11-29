@@ -29,6 +29,8 @@ var xf: Transform3D              # posición, giro y tamaño originales de la in
 var mesh: Mesh                   # forma del árbol, para animar la caída
 var material: Material
 var tint: Color = Color.WHITE
+var trunk_radius: float = 0.0    # grosor real del tronco en metros (0 = tocón estándar de siempre)
+var wood_color := Color(0.38, 0.25, 0.14)   # color de los troncos que suelta
 
 var _busy := false               # ya se está cayendo o rompiendo
 var _tween: Tween
@@ -107,19 +109,28 @@ func _fell(away: Vector3) -> void:
 	# Queda el tocón
 	var stump := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.42
-	cyl.bottom_radius = 0.55
-	cyl.height = 0.6
+	var stump_scale := s
+	if trunk_radius > 0.0:
+		# El tocón tiene el grosor del tronco de ESTE árbol (un abedul deja uno fino, un roble uno ancho).
+		var r := clampf(trunk_radius, 0.06, 1.0)
+		cyl.top_radius = r * 0.92
+		cyl.bottom_radius = r * 1.12
+		cyl.height = 0.5
+		stump_scale = 1.0
+	else:
+		cyl.top_radius = 0.42
+		cyl.bottom_radius = 0.55
+		cyl.height = 0.6
 	cyl.radial_segments = 7
 	cyl.rings = 1
 	stump.mesh = cyl
 	var smat := StandardMaterial3D.new()
-	smat.albedo_color = Color(0.30, 0.20, 0.12)
+	smat.albedo_color = wood_color.darkened(0.2) if trunk_radius > 0.0 else Color(0.30, 0.20, 0.12)
 	smat.roughness = 1.0
 	stump.material_override = smat
 	parent.add_child(stump)
-	stump.global_position = xf.origin + Vector3(0.0, 0.25 * s, 0.0)
-	stump.scale = Vector3(s, s, s)
+	stump.global_position = xf.origin + Vector3(0.0, 0.25 * stump_scale, 0.0)
+	stump.scale = Vector3(stump_scale, stump_scale, stump_scale)
 
 	# Copia del árbol que se cae
 	var falling := MeshInstance3D.new()
@@ -221,6 +232,10 @@ func _ground_point(p: Vector3) -> Vector3:
 func _drop(item: String, pos: Vector3, impulse: Vector3) -> void:
 	var p = PickupScript.new()
 	p.item = item
+	if item == "Tronco":
+		p.wood_color = wood_color
+		if trunk_radius > 0.0:
+			p.log_radius = clampf(trunk_radius * 0.8, 0.07, 0.22)
 	get_parent().add_child(p)
 	p.global_position = pos
 	p.apply_central_impulse(impulse)

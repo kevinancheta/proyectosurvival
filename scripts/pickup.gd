@@ -7,6 +7,8 @@ const MAGNET_RADIUS := 3.0    # a esta distancia empieza a ir hacia el jugador
 
 var item: String = "Tronco"
 var amount: int = 1
+var wood_color := Color(0.38, 0.25, 0.14)   # color de la madera (cada árbol suelta troncos de su color)
+var log_radius := 0.16                      # grosor del tronco suelto
 var _age := 0.0
 
 
@@ -25,16 +27,16 @@ func _ready() -> void:
 
 	if item == "Tronco":
 		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.16
-		cyl.bottom_radius = 0.16
+		cyl.top_radius = log_radius
+		cyl.bottom_radius = log_radius
 		cyl.height = 0.9
 		cyl.radial_segments = 6
 		cyl.rings = 1
 		mi.mesh = cyl
 		mi.rotation_degrees = Vector3(0.0, 0.0, 90.0)
-		mat.albedo_color = Color(0.38, 0.25, 0.14)
+		mat.albedo_color = wood_color
 		var box := BoxShape3D.new()
-		box.size = Vector3(0.9, 0.32, 0.32)
+		box.size = Vector3(0.9, log_radius * 2.0, log_radius * 2.0)
 		cs.shape = box
 		mass = 2.0
 	elif item == "Palo":
