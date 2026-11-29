@@ -22,7 +22,7 @@ const SWING_COOLDOWN := 0.55    # segundos entre golpes
 const SWING_HIT_DELAY := 0.16   # cuándo, dentro del golpe, pega de verdad
 const TOOL_IDS := ["axe", "pickaxe", "hammer"]
 const TOOL_POS := Vector3(0.38, -0.58, -0.62)   # dónde se ve la herramienta (relativo a la cámara)
-const TOOL_REST := Vector3(-0.2, 0.0, 0.15)     # cómo la lleva en reposo
+const TOOL_REST := Vector3(-0.2, 0.35, 0.15)    # cómo la lleva en reposo (x = inclinación, y = giro hacia la mira, z = ladeo)
 
 var inventory = InventoryScript.new()
 var current_tool := "axe"

@@ -5,6 +5,9 @@ extends RefCounted
 
 const WOOD := Color(0.46, 0.31, 0.18)
 const STONE := Color(0.38, 0.40, 0.44)
+## La cabeza del hacha y del pico se gira 90° sobre Y: así el filo (o las puntas) queda en el plano
+## del golpe, que es hacia donde se mueve la herramienta, y no de costado.
+const HEAD_YAW := 90.0
 
 
 static func make(tool_id: String) -> Node3D:
@@ -20,18 +23,19 @@ static func make(tool_id: String) -> Node3D:
 		_add(root, _extrude(PackedVector2Array([Vector2(-0.10, 0.36), Vector2(0.10, 0.36),
 			Vector2(0.10, 0.47), Vector2(-0.10, 0.47)]), 0.05, STONE), mat)
 	elif tool_id == "pickaxe":
-		_add(root, _extrude(_pickaxe_profile(), 0.035, STONE), mat)
+		_add(root, _extrude(_pickaxe_profile(), 0.035, STONE), mat).rotation_degrees.y = HEAD_YAW
 	else:
-		_add(root, _extrude(_axe_profile(), 0.045, STONE), mat)
+		_add(root, _extrude(_axe_profile(), 0.045, STONE), mat).rotation_degrees.y = HEAD_YAW
 	return root
 
 
-static func _add(root: Node3D, mesh: Mesh, mat: Material) -> void:
+static func _add(root: Node3D, mesh: Mesh, mat: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mi)
+	return mi
 
 
 # ---------------------------------------------------------------- perfiles
