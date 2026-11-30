@@ -2,8 +2,9 @@ shader_type spatial;
 // Roca con vetas de mineral, como los iconos de la mochila.
 //
 // Las rocas del mundo se dibujan todas juntas con un MultiMesh y el color de cada copia dice qué es:
-//   alfa = 0  -> roca común: el color es su tono de gris.
-//   alfa = 1  -> roca con mineral: el color es el de la veta (oro, plata, cobre...). La roca es gris.
+//   alfa = 0      -> roca común (su tono de gris sale de dónde está).
+//   alfa = id / 8 -> roca con mineral; id: 1 hierro, 2 plata, 3 cobre, 4 estaño, 5 oro, 6 carbón, 7 azufre.
+// El color de cada veta son los uniforms vein_1..vein_7 (los mismos que VEIN_COLORS de rock_material.gd).
 // Las vetas salen de un ruido en 3D calculado sobre la forma de la roca, así que cada roca tiene las suyas,
 // acompañan su tamaño y no se mueven. Para un objeto suelto (un trozo de mineral) se usa use_override.
 
@@ -64,10 +65,26 @@ float gnoise(vec3 p) {
 			mix(mix(c001, c101, u.x), mix(c011, c111, u.x), u.y), u.z);
 }
 
-vec3 srgb_to_linear(vec3 c) {
-	vec3 lo = c / 12.92;
-	vec3 hi = pow((c + vec3(0.055)) / 1.055, vec3(2.4));
-	return mix(hi, lo, step(c, vec3(0.04045)));
+// Color de la veta de cada mineral. Son uniforms con source_color: así Godot los convierte como corresponde
+// al renderizador (si los pasáramos a lineal a mano saldrían más oscuros y saturados que los iconos).
+uniform vec3 vein_1 : source_color = vec3(0.69, 0.34, 0.20);   // hierro
+uniform vec3 vein_2 : source_color = vec3(0.84, 0.86, 0.91);   // plata
+uniform vec3 vein_3 : source_color = vec3(0.87, 0.50, 0.26);   // cobre
+uniform vec3 vein_4 : source_color = vec3(0.58, 0.67, 0.78);   // estaño
+uniform vec3 vein_5 : source_color = vec3(0.96, 0.76, 0.20);   // oro
+uniform vec3 vein_6 : source_color = vec3(0.10, 0.10, 0.12);   // carbón
+uniform vec3 vein_7 : source_color = vec3(0.93, 0.85, 0.24);   // azufre
+
+vec3 vein_color(int id) {
+	vec3 c = vec3(0.80);
+	if (id == 1) c = vein_1;
+	else if (id == 2) c = vein_2;
+	else if (id == 3) c = vein_3;
+	else if (id == 4) c = vein_4;
+	else if (id == 5) c = vein_5;
+	else if (id == 6) c = vein_6;
+	else if (id == 7) c = vein_7;
+	return c;
 }
 
 void vertex() {
@@ -88,10 +105,11 @@ void fragment() {
 		base = stone_color * 0.92;
 		seed = override_seed;
 	} else {
-		has_ore = v_inst.a > 0.5;
-		ore_col = srgb_to_linear(v_inst.rgb);
-		base = srgb_to_linear(v_inst.rgb);
+		int ore_id = int(floor(v_inst.a * 8.0 + 0.5));
+		has_ore = ore_id > 0;
+		ore_col = vein_color(ore_id);
 		seed = v_seed;
+		base = stone_color * (0.92 + 0.16 * seed);   // roca común: gris con un tono distinto en cada una
 	}
 	if (has_ore) {
 		base = stone_color * (0.86 + 0.14 * seed) * 0.92;

@@ -3,6 +3,7 @@ extends RigidBody3D
 ## Para crear uno: instanciar, poner "item" y agregarlo a la escena.
 
 const KingdomsScript := preload("res://scripts/kingdoms.gd")
+const RockMaterialScript := preload("res://scripts/rock_material.gd")
 
 const PICK_RADIUS := 1.5      # a esta distancia del jugador se recoge
 const MAGNET_RADIUS := 3.0    # a esta distancia empieza a ir hacia el jugador
@@ -70,6 +71,8 @@ func _ready() -> void:
 		mass = 1.0
 
 	mi.material_override = mat
+	if RockMaterialScript.has_veins(item):
+		mi.material_override = RockMaterialScript.make_for_ore(item, 4.5)   # 4.5 = 1 / radio de la esfera (0.22)
 	add_child(mi)
 	add_child(cs)
 
