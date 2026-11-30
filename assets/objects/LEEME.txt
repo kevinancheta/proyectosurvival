@@ -1,0 +1,23 @@
+PAQUETE DE OBJETOS 3D - SURVIVAL
+Estilo: realista estilizado / low-to-mid poly
+Formato: glTF Binary (.glb)
+
+Archivos:
+- palo.glb
+- tronco.glb
+- piedra.glb
+- mineral.glb
+- hacha.glb
+- pico.glb
+- martillo.glb
+
+IMPORTACIÓN EN GODOT 4:
+1. Copiá los .glb dentro de res://assets/objects/ (creá la carpeta si no existe).
+2. Godot los importará automáticamente.
+3. Para probar uno, arrastrá el .glb a una escena 3D.
+4. Para objetos recogibles, agregá un StaticBody3D/Area3D y una colisión apropiada desde una escena wrapper.
+
+NOTAS:
+- Los modelos están hechos con mallas geométricas y colores de material, sin texturas externas.
+- Son una primera versión base para validar escala, silueta y estilo en el mundo.
+- Los pivotes están cerca de la base del objeto; algunos recursos están centrados para facilitar su colocación.
