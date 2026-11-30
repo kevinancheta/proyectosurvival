@@ -14,7 +14,6 @@ const TerrainMaterial := preload("res://scripts/terrain_material.gd")
 const WaterBuilderScript := preload("res://scripts/water_builder.gd")
 const KingdomsScript := preload("res://scripts/kingdoms.gd")
 const HudScript := preload("res://scripts/hud.gd")
-const RockMaterialScript := preload("res://scripts/rock_material.gd")
 const PropertyManagerScript := preload("res://scripts/property_manager.gd")
 const HorseSpawnerScript := preload("res://scripts/horse_spawner.gd")
 
@@ -742,11 +741,26 @@ func _scatter_nature() -> void:
 		rock_ore.append(ore)
 
 		var g := randf_range(0.92, 1.05)
-		rock_color.append(RockMaterialScript.instance_color(ore, g))   # alfa = número del mineral (0 = roca común)
+
+		rock_color.append(
+			KingdomsScript.ore_color(ore) * g
+			if ore != ""
+			else Color(0.48 * g, 0.47 * g, 0.46 * g)
+		)
+
 		rocks += 1
 
-	var rock_mesh := RockMaterialScript.make_mesh()   # roca angulosa e irregular (ver rock_material.gd)
-	var rock_mat := RockMaterialScript.make()   # shader con vetas de mineral (ver rock_material.gd)
+	var rock_mesh := SphereMesh.new()
+	rock_mesh.radius = 1.0
+	rock_mesh.height = 2.0
+	rock_mesh.radial_segments = 6
+	rock_mesh.rings = 4
+
+	var rock_mat := StandardMaterial3D.new()
+	rock_mat.vertex_color_use_as_albedo = true
+	rock_mat.vertex_color_is_srgb = true
+	rock_mat.roughness = 1.0
+
 	var rock_mm := _add_multimesh(rock_mesh, rock_mat, rock_xf, rock_color)
 
 	for i in rock_xf.size():
@@ -944,3 +958,4 @@ func _spawn_player() -> void:
 	# Equipo de prueba para las casas.
 	_player.inventory.add("Moneda", 120)
 	_player.inventory.add("Ganzúa", 3)
+	_player.inventory.add("Barril de pólvora", 3)

@@ -84,7 +84,7 @@ func _build_top() -> void:
 
 	var help := _make_label(15)
 	help.position = Vector2(16, 48)
-	help.text = "WASD moverte  ·  Shift correr  ·  Espacio saltar  ·  Clic izquierdo golpear  ·  1 / 2 / 3 cambiar herramienta (3 = martillo, para construir)  ·  E usar  ·  Tab mochila  ·  Esc soltar el mouse"
+	help.text = "WASD moverte  ·  Shift correr  ·  Espacio saltar  ·  Clic izquierdo golpear  ·  1 / 2 / 3 cambiar herramienta (3 = martillo, para construir)  ·  E usar  ·  G poner barril de pólvora  ·  Tab mochila  ·  Esc soltar el mouse"
 	add_child(help)
 
 

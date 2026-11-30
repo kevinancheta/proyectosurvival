@@ -131,3 +131,10 @@ Las 7 casas de la aldea empiezan **libres y con la puerta abierta**, para que cu
 - El jugador arranca con 120 monedas y 3 ganzúas **solo para probar** (`_spawn_player` en `main.gd`).
 - Prueba automática: `godot --headless --path . -s res://tests/door_test.gd`.
 - Falta (próximas etapas): explosivos, que el dueño se entere del intento de entrada, qué se pierde al raidear, y moneda real.
+
+## Barril de pólvora y aviso al dueño (etapa 2 de las casas)
+
+- **Barril de pólvora** (`scripts/explosive.gd`): mirás al lugar (por ejemplo, el pie de una puerta ajena) y apretás **G**. Tiene una mecha de 6 segundos. Al explotar le hace hasta 1800 de daño a la puerta (tiene 3000; el daño baja con la distancia, y desde unos 4,5 m ya no llega), empuja a quien esté cerca y revuelve los objetos sueltos. Con **E** se apaga la mecha y recuperás el barril. Las puertas de casas libres no sufren daño. Arrancás con 3 barriles **solo para probar** (`main.gd`).
+- **Aviso al dueño** (`PropertyManager.report_intrusion`): cuando alguien golpea con el hacha, usa ganzúa o explota algo en la puerta de una casa alquilada, el inquilino recibe un aviso (como mucho uno cada 20 segundos por casa). El dueño no se avisa a sí mismo. La señal `intrusion` queda lista para cuando haya servidor.
+- Prueba automática: `godot --headless --path . -s res://tests/explosive_test.gd`.
+- Falta: sonido de la explosión y de los golpes (no hay audio en el proyecto), cómo se consigue la pólvora de verdad (hoy solo el kit de prueba) y qué se pierde al raidear.

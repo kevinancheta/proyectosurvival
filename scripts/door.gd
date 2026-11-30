@@ -40,6 +40,7 @@ var _break_t := 0.0
 func setup(w: float, h: float) -> void:
 	door_w = w
 	door_h = h
+	add_to_group("doors")
 	var leaf_w := w - 0.12
 	var leaf_h := h - 0.12
 	var cx := -(w - 0.1) * 0.5
@@ -172,7 +173,25 @@ func take_hit(_from: Vector3, tool_id: String = "axe") -> void:
 	var dmg := AXE_DAMAGE if tool_id == "axe" else (PICKAXE_DAMAGE if tool_id == "pickaxe" else 0.0)
 	if dmg <= 0.0:
 		return
+	if pl != null:
+		manager.report_intrusion(house_id, "golpes", manager.player_id(pl))
 	hp -= dmg
+	_wobble()
+	if hp <= 0.0:
+		_break()
+
+
+## Dónde está el centro de la hoja (para medir qué tan cerca explotó algo).
+func blast_point() -> Vector3:
+	return to_global(Vector3(-door_w * 0.5, 0.0, 0.0))
+
+
+## Daño de una explosión (ver explosive.gd). Las casas libres no sufren daño.
+func take_explosion(damage: float, attacker_id: String = "") -> void:
+	if broken or _free() or damage <= 0.0:
+		return
+	manager.report_intrusion(house_id, "explosión", attacker_id)
+	hp -= damage
 	_wobble()
 	if hp <= 0.0:
 		_break()
@@ -286,6 +305,7 @@ func start_pick(player) -> void:
 	_picker = player
 	_pick_t = 0.0
 	_break_t = 0.0
+	manager.report_intrusion(house_id, "ganzúa", manager.player_id(player))
 	set_process(true)
 	_notice(player, "Mantené E para forzar la cerradura")
 

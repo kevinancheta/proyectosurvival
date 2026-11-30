@@ -5,6 +5,7 @@ extends Node
 
 signal changed(house_id: int)
 signal notice(text: String)
+signal intrusion(house_id: int, kind: String, attacker_id: String)   # alguien ataca una puerta ajena
 
 const PRICE := 50              # monedas por período de alquiler
 const DAYS := 7                # días de juego que dura cada alquiler
@@ -16,6 +17,7 @@ const LOCAL_PLAYER := "jugador_1"   # mientras no haya multijugador
 var day_night                  # para saber en qué día estamos
 var houses: Array = []         # [{"state", "owner", "expires", "door", "sign"}]
 var _check_t := 0.0
+const ALERT_COOLDOWN := 20.0   # segundos entre avisos de la misma casa
 
 
 func register(door, sign_post) -> int:
@@ -25,6 +27,25 @@ func register(door, sign_post) -> int:
 
 func player_id(_player) -> String:
 	return LOCAL_PLAYER
+
+
+## Una puerta ajena está siendo atacada. Avisa al dueño (como mucho cada ALERT_COOLDOWN segundos por casa).
+## kind: "golpes", "ganzúa" o "explosión". El dueño no se avisa a sí mismo.
+func report_intrusion(id: int, kind: String, attacker_id: String) -> void:
+	if is_free(id):
+		return
+	var h: Dictionary = houses[id]
+	if attacker_id == String(h["owner"]):
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - float(h.get("last_alert", -1000.0)) < ALERT_COOLDOWN:
+		return
+	h["last_alert"] = now
+	intrusion.emit(id, kind, attacker_id)
+	if String(h["owner"]) == LOCAL_PLAYER:    # con servidor, esto le llega al dueño donde esté
+		var msg := {"golpes": "¡Están golpeando la puerta de tu casa %d!", "ganzúa": "¡Están forzando la cerradura de tu casa %d!",
+			"explosión": "¡Explotó algo en la puerta de tu casa %d!"}
+		notice.emit(String(msg.get(kind, "¡Atacan la puerta de tu casa %d!")) % (id + 1))
 
 
 func key_name(id: int) -> String:

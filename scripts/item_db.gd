@@ -30,12 +30,14 @@ const ITEMS := {
 		"desc": "Sirve para alquilar casas."},
 	"Ganzúa": {"icon": "", "stack": 5, "color": Color(0.55, 0.55, 0.58),
 		"desc": "Abre cerraduras ajenas despacio (mantén E). Se puede romper."},
+	"Barril de pólvora": {"icon": "", "stack": 5, "color": Color(0.16, 0.13, 0.12),
+		"desc": "Mirá una puerta ajena y apretá G: mecha de 6 segundos. Daña mucho la puerta y empuja a quien esté cerca. Con E apagás la mecha."},
 	"Azufre": {"icon": "ore_sulfur", "stack": 20, "color": Color(0.72, 0.68, 0.22),
 		"desc": "Mineral de las Baldías."},
 }
 
 ## Orden en que aparecen en la mochila (los que no estén acá van al final, por nombre).
-const ORDER := ["Palo", "Tronco", "Piedra", "Hierro", "Plata", "Cobre", "Estaño", "Oro", "Carbón", "Azufre", "Moneda", "Ganzúa"]
+const ORDER := ["Palo", "Tronco", "Piedra", "Hierro", "Plata", "Cobre", "Estaño", "Oro", "Carbón", "Azufre", "Moneda", "Ganzúa", "Barril de pólvora"]
 
 const TOOLS := {
 	"axe": {"name": "Hacha", "icon": "axe", "color": Color(0.60, 0.62, 0.66)},

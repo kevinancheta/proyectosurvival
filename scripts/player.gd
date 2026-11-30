@@ -10,6 +10,7 @@ signal tool_changed(tool_id: String)         # cuando cambiás de herramienta
 const InventoryScript := preload("res://scripts/inventory.gd")
 const ToolFactory := preload("res://scripts/tool_factory.gd")
 const BuilderScript := preload("res://scripts/builder.gd")
+const ExplosiveScript := preload("res://scripts/explosive.gd")
 
 @export var walk_speed: float = 5.0
 @export var sprint_speed: float = 8.5
@@ -98,6 +99,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				builder.rotate_piece()
 			elif key.keycode == KEY_E:
 				interact()
+			elif key.keycode == KEY_G:
+				ExplosiveScript.try_place(self)
 	elif event is InputEventMouseButton:
 		var click := event as InputEventMouseButton
 		if click.pressed:
