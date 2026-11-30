@@ -57,22 +57,16 @@ func _ready() -> void:
 		cs.shape = box
 		mass = 0.3
 	else:
-		var sph := SphereMesh.new()
-		sph.radius = 0.22
-		sph.height = 0.36
-		sph.radial_segments = 6
-		sph.rings = 3
-		mi.mesh = sph
-		mi.scale = Vector3(1.0, 0.8, 0.9)
-		mat.albedo_color = KingdomsScript.ore_color(item) if KingdomsScript.ORE_COLORS.has(item) else Color(0.52, 0.51, 0.50)
+		mi.mesh = RockMaterialScript.chunk_mesh()     # trozo anguloso, como las rocas del mundo
+		mi.scale = Vector3(0.24, 0.2, 0.22)
 		var ball := SphereShape3D.new()
 		ball.radius = 0.2
 		cs.shape = ball
 		mass = 1.0
 
 	mi.material_override = mat
-	if RockMaterialScript.has_veins(item):
-		mi.material_override = RockMaterialScript.make_for_ore(item, 4.5)   # 4.5 = 1 / radio de la esfera (0.22)
+	if item == "Piedra" or RockMaterialScript.has_veins(item):
+		mi.material_override = RockMaterialScript.make_for_ore(item)   # la piedra suelta también usa el shader de roca
 	add_child(mi)
 	add_child(cs)
 

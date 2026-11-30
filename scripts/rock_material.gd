@@ -47,13 +47,95 @@ static func make() -> ShaderMaterial:
 	return m
 
 
-## Material para un trozo de mineral suelto. object_scale: 1 / radio de la malla (para que las vetas tengan el
-## mismo tamaño relativo que en las rocas).
+## Material para un trozo de mineral suelto. object_scale: 1 / radio de la malla (para que el dibujo de la
+## roca tenga el mismo tamaño relativo que en las rocas del mundo).
 static func make_for_ore(item: String, object_scale: float = 1.0) -> ShaderMaterial:
 	var m := make()
-	var c := vein_color(item)
 	m.set_shader_parameter("use_override", true)
-	m.set_shader_parameter("override_color", Color(c.r, c.g, c.b, 1.0))
+	m.set_shader_parameter("override_id", int(ORE_IDS.get(item, 0)))
 	m.set_shader_parameter("object_scale", object_scale)
 	m.set_shader_parameter("override_seed", randf())
 	return m
+
+
+static var _chunk: ArrayMesh
+
+
+## Malla compartida de los trozos sueltos (se arma una sola vez).
+static func chunk_mesh() -> ArrayMesh:
+	if _chunk == null:
+		_chunk = make_mesh(3)
+	return _chunk
+
+
+## Malla de roca: un icosaedro subdividido y deformado con ruido, de caras planas (como el resto del mundo, de
+## pocos polígonos), más chata y con la base aplanada para que se apoye en el suelo. Radio medio 1.
+static func make_mesh(seed_value: int = 11) -> ArrayMesh:
+	var t := (1.0 + sqrt(5.0)) / 2.0
+	var verts: Array[Vector3] = [
+		Vector3(-1, t, 0), Vector3(1, t, 0), Vector3(-1, -t, 0), Vector3(1, -t, 0),
+		Vector3(0, -1, t), Vector3(0, 1, t), Vector3(0, -1, -t), Vector3(0, 1, -t),
+		Vector3(t, 0, -1), Vector3(t, 0, 1), Vector3(-t, 0, -1), Vector3(-t, 0, 1),
+	]
+	for i in verts.size():
+		verts[i] = verts[i].normalized()
+	var faces: Array = [
+		[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
+		[1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+		[3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
+		[4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
+	]
+	for _step in 2:
+		var cache := {}
+		var next: Array = []
+		for f in faces:
+			var m: Array = []
+			for k in 3:
+				var a: int = f[k]
+				var b: int = f[(k + 1) % 3]
+				var key := Vector2i(mini(a, b), maxi(a, b))
+				if not cache.has(key):
+					verts.append(((verts[a] + verts[b]) * 0.5).normalized())
+					cache[key] = verts.size() - 1
+				m.append(cache[key])
+			next.append([f[0], m[0], m[2]])
+			next.append([f[1], m[1], m[0]])
+			next.append([f[2], m[2], m[1]])
+			next.append([m[0], m[1], m[2]])
+		faces = next
+
+	var big := FastNoiseLite.new()
+	big.seed = seed_value
+	big.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	big.frequency = 0.9
+	var small := FastNoiseLite.new()
+	small.seed = seed_value + 5
+	small.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	small.frequency = 2.6
+	for i in verts.size():
+		var v := verts[i]
+		var r := 1.0 + 0.30 * big.get_noise_3dv(v) + 0.10 * small.get_noise_3dv(v)
+		var p := v * r
+		p.y *= 0.95
+		if p.y < -0.5:
+			p.y = -0.5 + (p.y + 0.5) * 0.12
+		verts[i] = p
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for f in faces:
+		var a: Vector3 = verts[f[0]]
+		var b: Vector3 = verts[f[1]]
+		var c: Vector3 = verts[f[2]]
+		var gn := (b - a).cross(c - a)
+		var centroid := (a + b + c) / 3.0
+		if gn.dot(centroid) > 0.0:    # Godot considera "de frente" el orden de las agujas del reloj
+			var tmp := b
+			b = c
+			c = tmp
+			gn = -gn
+		var n := (-gn).normalized()
+		for v in [a, b, c]:
+			st.set_normal(n)
+			st.add_vertex(v)
+	return st.commit()

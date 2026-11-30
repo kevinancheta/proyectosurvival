@@ -745,11 +745,7 @@ func _scatter_nature() -> void:
 		rock_color.append(RockMaterialScript.instance_color(ore, g))   # alfa = número del mineral (0 = roca común)
 		rocks += 1
 
-	var rock_mesh := SphereMesh.new()
-	rock_mesh.radius = 1.0
-	rock_mesh.height = 2.0
-	rock_mesh.radial_segments = 6
-	rock_mesh.rings = 4
+	var rock_mesh := RockMaterialScript.make_mesh()   # roca angulosa e irregular (ver rock_material.gd)
 	var rock_mat := RockMaterialScript.make()   # shader con vetas de mineral (ver rock_material.gd)
 	var rock_mm := _add_multimesh(rock_mesh, rock_mat, rock_xf, rock_color)
 
