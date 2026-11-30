@@ -3,6 +3,7 @@ shader_type spatial;
 // y con coordenadas en metros en UV2; el color de vértice es el tono base.
 //   0 = liso (solo color)   1 = madera (veta a lo largo de UV2.x)   2 = paja (hebras a lo largo de UV2.x)
 //   3 = tablones (juntas cada 20 cm a lo ancho de UV2.y)   4 = piedra (bloques con mortero)   5 = testa de tronco (anillos)
+//   6 = hierro viejo con óxido
 
 uniform sampler2D noise_a : repeat_enable, filter_linear_mipmap;   // ruido suave
 uniform sampler2D noise_b : repeat_enable, filter_linear_mipmap;   // celular (grietas, piedras)
@@ -81,6 +82,15 @@ void fragment() {
 		col *= 0.80 + 0.20 * smoothstep(0.0, 0.05, r);
 		h = rings * 0.5;
 		bump = 0.012;
+	} else if (k == 6) {
+		// Hierro viejo: tono desparejo y manchas de óxido
+		float n1 = texture(noise_a, tuv * 6.0).r;
+		float n2 = texture(noise_b, tuv * 9.0).r;
+		float rust = smoothstep(0.55, 0.85, texture(noise_a, tuv * 2.3 + 7.0).r);
+		vec3 iron = base * (0.70 + 0.60 * n1);
+		col = mix(iron, vec3(0.30, 0.14, 0.06) * (0.70 + 0.60 * n2), rust * 0.55);
+		h = n1 * 0.5 + n2 * 0.3;
+		bump = 0.01;
 	}
 
 	if (bump > 0.0) {
