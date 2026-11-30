@@ -34,15 +34,21 @@ func _spawn() -> void:
 
 
 ## Palenque con dos caballos ensillados, para empezar a andar desde el primer momento.
+
 func _spawn_village() -> void:
+	print("HORSES: creando palenque")
 	var c := SettlementsScript.VILLAGE + RAIL_OFFSET
 	var rail := HorseFactory.make_hitch_rail()
 	rail.position = Vector3(c.x, _world.height_at(c.x, c.y), c.y)
 	add_child(rail)
+	print("HORSES: palenque creado en ", rail.position)
+
 	for i in 2:
 		var x := c.x - 0.9 + 1.8 * i
 		var z := c.y + 1.4
 		_add_horse(Vector3(x, _world.height_at(x, z) + 0.15, z), true, Vector3(c.x, 0.0, z), 3.0)
+
+	print("HORSES: caballos de prueba agregados")
 
 
 func _spawn_herds() -> void:
