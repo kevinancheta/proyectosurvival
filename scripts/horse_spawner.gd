@@ -1,0 +1,107 @@
+extends Node
+## Reparte los caballos del mundo: manadas sueltas en las Llanuras Reales y dos caballos ensillados en un palenque
+## de la aldea. El reparto usa una semilla fija, así que en cada partida los caballos arrancan en los mismos lugares.
+## Uso (en main.gd): var horses = HorseSpawnerScript.new(); add_child(horses); horses.setup(self)
+
+const HorseScript := preload("res://scripts/horse.gd")
+const HorseFactory := preload("res://scripts/horse_factory.gd")
+const SettlementsScript := preload("res://scripts/settlements.gd")
+const WorldMapScript := preload("res://scripts/world_map.gd")
+
+const HERDS := 6                    # manadas en las llanuras
+const HERD_MIN := 2                 # caballos por manada
+const HERD_MAX := 4
+const RAIL_OFFSET := Vector2(-24.0, -2.0)   # palenque de la aldea, relativo al centro de la aldea
+
+var _world: Node3D
+var _rng := RandomNumberGenerator.new()
+
+
+func setup(world: Node3D) -> void:
+	_world = world
+	name = "Horses"
+	_rng.seed = WorldMapScript.SEED + 77
+	_spawn()
+
+
+func _spawn() -> void:
+	# Se espera un par de cuadros de física para que el mundo ya tenga sus colisiones (árboles, rocas, casas)
+	# y no aparezca ningún caballo metido adentro de algo.
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_spawn_village()
+	_spawn_herds()
+
+
+## Palenque con dos caballos ensillados, para empezar a andar desde el primer momento.
+func _spawn_village() -> void:
+	var c := SettlementsScript.VILLAGE + RAIL_OFFSET
+	var rail := HorseFactory.make_hitch_rail()
+	rail.position = Vector3(c.x, _world.height_at(c.x, c.y), c.y)
+	add_child(rail)
+	for i in 2:
+		var x := c.x - 0.9 + 1.8 * i
+		var z := c.y + 1.4
+		_add_horse(Vector3(x, _world.height_at(x, z) + 0.15, z), true, Vector3(c.x, 0.0, z), 3.0)
+
+
+func _spawn_herds() -> void:
+	var herds := 0
+	var attempts := 0
+	while herds < HERDS and attempts < 400:
+		attempts += 1
+		var cx := _rng.randf_range(-330.0, 430.0)
+		var cz := _rng.randf_range(-250.0, 260.0)
+		if not _good_spot(cx, cz, 14.0):
+			continue
+		var n := _rng.randi_range(HERD_MIN, HERD_MAX)
+		var placed := 0
+		for i in n * 4:
+			if placed >= n:
+				break
+			var a := _rng.randf() * TAU
+			var d := _rng.randf_range(2.0, 12.0)
+			var x := cx + cos(a) * d
+			var z := cz + sin(a) * d
+			if not _good_spot(x, z, 4.0):
+				continue
+			_add_horse(Vector3(x, _world.height_at(x, z) + 0.15, z), false, Vector3(cx, 0.0, cz), 16.0)
+			placed += 1
+		if placed > 0:
+			herds += 1
+
+
+func _add_horse(pos: Vector3, saddled: bool, home: Vector3, roam: float) -> void:
+	var h = HorseScript.new()
+	h.coat = _rng.randi() % HorseFactory.COATS.size()
+	h.saddled = saddled
+	h.home = home
+	h.roam_radius = roam
+	h.position = pos
+	h.rotation.y = _rng.randf() * TAU
+	add_child(h)
+
+
+## Un lugar donde puede parar un caballo: llanura, sin construcciones ni caminos, lejos del agua, casi plano y libre.
+func _good_spot(x: float, z: float, margin: float) -> bool:
+	if WorldMapScript.region_at(x, z) != "llanuras_reales":
+		return false
+	if SettlementsScript.blocked(x, z, margin) or SettlementsScript.near_structure(x, z, margin):
+		return false
+	if WorldMapScript.water_distance(x, z) < 8.0:
+		return false
+	if _world.normal_at(x, z).y < 0.93:
+		return false
+	return _is_free(x, z)
+
+
+## ¿No hay árboles, rocas ni nada sólido justo ahí? (una esfera del tamaño del caballo, sobre el suelo)
+func _is_free(x: float, z: float) -> bool:
+	var space := _world.get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	var s := SphereShape3D.new()
+	s.radius = 1.1
+	q.shape = s
+	q.transform = Transform3D(Basis(), Vector3(x, _world.height_at(x, z) + 1.9, z))
+	q.collision_mask = 1
+	return space.intersect_shape(q, 1).is_empty()

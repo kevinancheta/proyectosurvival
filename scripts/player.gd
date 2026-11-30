@@ -31,6 +31,8 @@ var camera: Camera3D
 var tool_pivot: Node3D
 var builder                       # modo construcción (se crea con setup_building)
 
+var mount = null                  # caballo que estás montando (null = a pie)
+var _col: CollisionShape3D
 var _tools := {}
 var _pitch := 0.0
 var _spawn_position := Vector3.ZERO
@@ -44,7 +46,7 @@ func _ready() -> void:
 	_setup_inputs()
 	# Capa 4: el jugador choca con el mundo (capa 1), pero no con los objetos sueltos (capa 2).
 	collision_layer = 4
-	collision_mask = 1
+	collision_mask = 1 | 32   # el mundo (1) y los caballos (32)
 	add_to_group("player")
 
 	var shape := CapsuleShape3D.new()
@@ -54,6 +56,7 @@ func _ready() -> void:
 	col.shape = shape
 	col.position.y = 0.9
 	add_child(col)
+	_col = col
 
 	head = Node3D.new()
 	head.position.y = 1.65
@@ -102,7 +105,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if click.button_index == MOUSE_BUTTON_LEFT:
 					Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 					_swing_cd = 0.4  # que el clic que vuelve al juego no cuente como golpe
-			elif click.button_index == MOUSE_BUTTON_RIGHT and current_tool == "hammer":
+			elif click.button_index == MOUSE_BUTTON_RIGHT and current_tool == "hammer" and mount == null:
 				_hammer_upgrade()
 			elif click.button_index == MOUSE_BUTTON_WHEEL_UP:
 				if current_tool == "hammer":
@@ -117,6 +120,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if mount != null:
+		# Montado: el caballo mueve al jinete (ver horse.gd). Acá solo corre el tiempo entre golpes.
+		_swing_cd = maxf(0.0, _swing_cd - delta)
+		return
+
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	elif Input.is_action_just_pressed("jump"):
@@ -155,6 +163,8 @@ func collect(item: String, amount: int = 1) -> void:
 # ----------------------------------------------------------- herramientas
 
 func equip(tool_id: String) -> void:
+	if mount != null:
+		return
 	if tool_id == current_tool or not _tools.has(tool_id):
 		return
 	current_tool = tool_id
@@ -213,7 +223,7 @@ func _build_tools() -> void:
 func _cast() -> Dictionary:
 	var from := camera.global_position
 	var to := from - camera.global_transform.basis.z * REACH
-	var query := PhysicsRayQueryParameters3D.create(from, to, 1 | 16, [get_rid()])
+	var query := PhysicsRayQueryParameters3D.create(from, to, 1 | 16 | 32, [get_rid()])
 	return get_world_3d().direct_space_state.intersect_ray(query)
 
 
@@ -238,6 +248,9 @@ func _target_of(c):
 
 ## Tecla E: abrir una puerta, usar un cofre.
 func interact() -> void:
+	if mount != null:
+		dismount()
+		return
 	var hit := _cast()
 	if hit.is_empty():
 		return
@@ -298,6 +311,40 @@ func _apply_hit() -> void:
 	var c = _target_of(hit["collider"])
 	if c != null and c.has_method("take_hit"):
 		c.take_hit(global_position, current_tool)
+
+
+# --------------------------------------------------------------- caballos
+
+## Sube al caballo (lo llama el propio caballo cuando apretás E mirándolo).
+func mount_horse(horse) -> void:
+	if mount != null or horse == null:
+		return
+	mount = horse
+	velocity = Vector3.ZERO
+	_col.set_deferred("disabled", true)
+	tool_pivot.visible = false
+	if builder:
+		builder.set_active(false)
+	horse.set_rider(self)
+	_target_text = "@[E] Desmontar"
+	target_changed.emit(_target_text)
+
+
+## Baja del caballo y queda parado a su costado.
+func dismount() -> void:
+	if mount == null:
+		return
+	var horse = mount
+	mount = null
+	horse.clear_rider()
+	global_position = horse.get_dismount_position()
+	velocity = Vector3.ZERO
+	_col.set_deferred("disabled", false)
+	tool_pivot.visible = true
+	if builder:
+		builder.set_active(current_tool == "hammer")
+	_swing_cd = 0.4
+	_target_text = "?"      # fuerza a actualizar el texto de lo que apuntás
 
 
 # ---------------------------------------------------------------- teclas
