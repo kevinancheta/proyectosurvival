@@ -1,8 +1,15 @@
 extends Node
 ## Modo construcción con el PLANO: muestra la pieza fantasma (verde = se puede, rojo = no, con el motivo) pegada
 ## a la grilla, deja elegir la pieza con un menú circular (clic derecho mantenido, como en Rust) y la coloca de paja.
-## Reglas: nada en el agua; la pared pide un cimiento al lado; el techo pide cimiento y una pared que lo sostenga.
-## Si se destruye lo que sostenía a otra pieza, esa pieza se derrumba. Mejorar de nivel es cosa del martillo.
+## Dos pisos: el cimiento es el piso de abajo; el entrepiso (sobre paredes) es el piso de arriba, y arriba también
+## van paredes, ventanas, puertas y techo. La escalera sube de un cimiento libre a un entrepiso vecino.
+## Reglas: nada en el agua; las paredes piden cimiento (o entrepiso) al lado; el entrepiso y el techo piden una
+## pared que los sostenga. Si se destruye lo que sostenía a otra pieza, esa pieza se derrumba.
+## Mejorar de nivel (paja, madera, piedra, metal) es cosa del martillo.
+##
+## Claves de las piezas (para saber qué ocupa cada lugar):
+##   f:cx:cz cimiento · d:cx:cz entrepiso · s:cx:cz escalera · r:cx:cz techo de abajo · r1:cx:cz techo de arriba
+##   e:x|z:a:b borde de abajo · e1:x|z:a:b borde de arriba
 
 const Catalog := preload("res://scripts/build_catalog.gd")
 const PieceScript := preload("res://scripts/piece.gd")
@@ -103,8 +110,8 @@ func _can_afford(id: String) -> bool:
 func wheel_items() -> Array:
 	var list: Array = []
 	for id in Catalog.ORDER:
-		list.append({"id": id, "name": Catalog.PIECES[id]["name"], "cost": Catalog.cost_text(Catalog.cost(id, 0)),
-			"afford": _can_afford(id), "needs": Catalog.PIECES[id]["needs"]})
+		list.append({"id": id, "name": Catalog.PIECES[id]["short"], "full": Catalog.PIECES[id]["name"],
+			"cost": Catalog.cost_text(Catalog.cost(id, 0)), "afford": _can_afford(id), "needs": Catalog.PIECES[id]["needs"]})
 	return list
 
 
@@ -201,49 +208,68 @@ func _on_piece_destroyed(piece) -> void:
 
 # ---------------------------------------------------------------- soporte
 
+func _piece(key: String):
+	var p = pieces.get(key)
+	return p if is_instance_valid(p) else null
+
+
 func _floor_at(cx: int, cz: int):
-	var p = pieces.get("f:%d:%d" % [cx, cz])
-	return p if is_instance_valid(p) else null
+	return _piece("f:%d:%d" % [cx, cz])
 
 
-func _roof_at(cx: int, cz: int):
-	var p = pieces.get("r:%d:%d" % [cx, cz])
-	return p if is_instance_valid(p) else null
+func _deck_at(cx: int, cz: int):
+	return _piece("d:%d:%d" % [cx, cz])
 
 
-## Cuántas paredes (o puertas) rodean la casilla. La empalizada no sostiene techos.
-func _cell_walls(cx: int, cz: int) -> int:
+func _stairs_at(cx: int, cz: int):
+	return _piece("s:%d:%d" % [cx, cz])
+
+
+func _roof_at(cx: int, cz: int, level: int = 0):
+	return _piece(("r:%d:%d" if level == 0 else "r1:%d:%d") % [cx, cz])
+
+
+## El piso de ese nivel en la casilla: cimiento (0) o entrepiso (1).
+func _base_at(cx: int, cz: int, level: int):
+	return _floor_at(cx, cz) if level == 0 else _deck_at(cx, cz)
+
+
+## Cuántas paredes, ventanas o puertas de ese nivel rodean la casilla. La empalizada no sostiene nada.
+func _cell_walls(cx: int, cz: int, level: int) -> int:
+	var pre := "e" if level == 0 else "e1"
 	var n := 0
-	for key in ["e:x:%d:%d" % [cx, cz], "e:x:%d:%d" % [cx + 1, cz], "e:z:%d:%d" % [cx, cz], "e:z:%d:%d" % [cx, cz + 1]]:
-		var p = pieces.get(key)
-		if is_instance_valid(p) and (p.id == "wall" or p.id == "door"):
+	for key in ["%s:x:%d:%d" % [pre, cx, cz], "%s:x:%d:%d" % [pre, cx + 1, cz], "%s:z:%d:%d" % [pre, cx, cz], "%s:z:%d:%d" % [pre, cx, cz + 1]]:
+		var p = _piece(key)
+		if p != null and p.id != "palisade":
 			n += 1
 	return n
 
 
-## Un techo se sostiene si su casilla (o la de un techo vecino conectado) tiene cimiento y una pared.
-func _roof_supported(cx: int, cz: int) -> bool:
+## Un entrepiso o techo se sostiene si su casilla (o la de una pieza vecina conectada del mismo tipo) tiene piso
+## y una pared de ese nivel. prefix: "d" entrepiso, "r" techo de abajo, "r1" techo de arriba.
+func _slab_supported(prefix: String, level: int, cx: int, cz: int) -> bool:
 	var start := Vector2i(cx, cz)
 	var seen := {start: true}
 	var queue: Array[Vector2i] = [start]
 	while not queue.is_empty():
 		var cur: Vector2i = queue.pop_back()
-		if _floor_at(cur.x, cur.y) != null and _cell_walls(cur.x, cur.y) > 0:
+		if _base_at(cur.x, cur.y, level) != null and _cell_walls(cur.x, cur.y, level) > 0:
 			return true
 		for d in DIRS:
 			var n := cur + d
 			if seen.has(n):
 				continue
 			seen[n] = true
-			if _roof_at(n.x, n.y) != null and _floor_at(n.x, n.y) != null:
+			if _piece("%s:%d:%d" % [prefix, n.x, n.y]) != null and _base_at(n.x, n.y, level) != null:
 				queue.append(n)
 	return false
 
 
-## Casillas a los dos lados de un borde, según su clave "e:x:ix:cz" o "e:z:cx:iz". Vacío si la clave no es de la grilla.
+## Casillas a los dos lados de un borde, según su clave "e:x:ix:cz", "e:z:cx:iz" (abajo) o "e1:..." (arriba).
+## Vacío si la clave no es de la grilla.
 func _edge_sides(key: String) -> Array:
 	var parts := key.split(":")
-	if parts.size() != 4 or parts[0] != "e" or not parts[2].is_valid_int() or not parts[3].is_valid_int():
+	if parts.size() != 4 or (parts[0] != "e" and parts[0] != "e1") or not parts[2].is_valid_int() or not parts[3].is_valid_int():
 		return []
 	var a := int(parts[2])
 	var b := int(parts[3])
@@ -253,22 +279,32 @@ func _edge_sides(key: String) -> Array:
 
 
 func _is_supported(p) -> bool:
+	var key := String(p.key)
+	var parts := key.split(":")
 	match p.id:
-		"wall", "door":
-			var sides := _edge_sides(p.key)
+		"wall", "door", "window":
+			var sides := _edge_sides(key)
 			if sides.is_empty():
 				return true
+			var level := 0 if parts[0] == "e" else 1
 			for s in sides:
-				if _floor_at(s.x, s.y) != null:
+				if _base_at(s.x, s.y, level) != null:
 					return true
 			return false
-		"roof":
-			var parts := String(p.key).split(":")
+		"deck", "roof", "stairs":
 			if parts.size() != 3 or not parts[1].is_valid_int() or not parts[2].is_valid_int():
 				return true
 			var cx := int(parts[1])
 			var cz := int(parts[2])
-			return _floor_at(cx, cz) != null and _roof_supported(cx, cz)
+			match parts[0]:
+				"d":
+					return _floor_at(cx, cz) != null and _slab_supported("d", 0, cx, cz)
+				"r":
+					return _floor_at(cx, cz) != null and _slab_supported("r", 0, cx, cz)
+				"r1":
+					return _deck_at(cx, cz) != null and _slab_supported("r1", 1, cx, cz)
+				"s":
+					return _floor_at(cx, cz) != null
 	return true
 
 
@@ -377,10 +413,14 @@ func _compute_cell(id: String, aim: Vector3, normal: Vector3) -> Dictionary:
 		else:
 			cz += 1 if d.y > 0.0 else -1
 		c = _cell_center(cx, cz)
-	var y := _surface_y(cx, cz, c)
-	if id == "floor":
-		return _check_floor(cx, cz, c, y)
-	return _check_roof(cx, cz, c, y)
+	match id:
+		"floor":
+			return _check_floor(cx, cz, c, _surface_y(cx, cz, c))
+		"deck":
+			return _check_deck(cx, cz, c)
+		"stairs":
+			return _check_stairs(cx, cz, c)
+	return _check_roof(cx, cz, c)
 
 
 func _check_floor(cx: int, cz: int, c: Vector3, y: float) -> Dictionary:
@@ -403,15 +443,71 @@ func _check_floor(cx: int, cz: int, c: Vector3, y: float) -> Dictionary:
 	return _ok(xf, "f:%d:%d" % [cx, cz])
 
 
-func _check_roof(cx: int, cz: int, c: Vector3, y: float) -> Dictionary:
-	var xf := Transform3D(Basis(Vector3.UP, rotation_steps * PI / 2.0), Vector3(c.x, y + Catalog.WALL_H, c.z))
-	if _roof_at(cx, cz) != null:
-		return _fail(xf, "Ya hay un techo acá")
-	if _floor_at(cx, cz) == null:
+## Entrepiso: el piso de arriba, sobre un cimiento que ya tenga paredes.
+func _check_deck(cx: int, cz: int, c: Vector3) -> Dictionary:
+	var f = _floor_at(cx, cz)
+	var y: float = (f.global_position.y if f != null else _corner_heights(c).y) + Catalog.WALL_H
+	var xf := Transform3D(Basis.IDENTITY, Vector3(c.x, y, c.z))
+	if _deck_at(cx, cz) != null:
+		return _fail(xf, "Ya hay un entrepiso acá")
+	if f == null:
 		return _fail(xf, "Necesita un cimiento debajo")
-	if not _roof_supported(cx, cz):
+	if _roof_at(cx, cz) != null:
+		return _fail(xf, "Ahí ya hay un techo")
+	if _stairs_at(cx, cz) != null:
+		return _fail(xf, "Ahí hay una escalera")
+	if not _slab_supported("d", 0, cx, cz):
 		return _fail(xf, "Necesita una pared que lo sostenga")
-	return _ok(xf, "r:%d:%d" % [cx, cz])
+	return _ok(xf, "d:%d:%d" % [cx, cz])
+
+
+## Hacia dónde sube la escalera (0..3 = +X, -Z, -X, +Z) y qué casilla vecina queda arriba.
+func _stairs_dir(steps: int) -> Vector2i:
+	var yaw := steps * PI / 2.0
+	return Vector2i(roundi(cos(yaw)), roundi(-sin(yaw)))
+
+
+## Escalera: sobre un cimiento libre, subiendo hacia un entrepiso vecino. Si hay varios entrepisos al lado,
+## R elige hacia cuál (empieza por la dirección actual).
+func _check_stairs(cx: int, cz: int, c: Vector3) -> Dictionary:
+	var f = _floor_at(cx, cz)
+	var y: float = f.global_position.y if f != null else _corner_heights(c).y
+	var steps := rotation_steps
+	for k in 4:
+		var s := (rotation_steps + k) % 4
+		var d := _stairs_dir(s)
+		if _deck_at(cx + d.x, cz + d.y) != null:
+			steps = s
+			break
+	var xf := Transform3D(Basis(Vector3.UP, steps * PI / 2.0), Vector3(c.x, y, c.z))
+	if _stairs_at(cx, cz) != null:
+		return _fail(xf, "Ya hay una escalera acá")
+	if f == null:
+		return _fail(xf, "Necesita un cimiento debajo")
+	if _deck_at(cx, cz) != null or _roof_at(cx, cz) != null:
+		return _fail(xf, "Esa casilla ya está cubierta")
+	var top := _stairs_dir(steps)
+	if _deck_at(cx + top.x, cz + top.y) == null:
+		return _fail(xf, "Necesita un entrepiso al final de la escalera")
+	return _ok(xf, "s:%d:%d" % [cx, cz])
+
+
+## Techo: del piso de abajo si la casilla no tiene entrepiso, y del de arriba si lo tiene.
+func _check_roof(cx: int, cz: int, c: Vector3) -> Dictionary:
+	var level := 1 if _deck_at(cx, cz) != null else 0
+	var f = _floor_at(cx, cz)
+	var y: float = (f.global_position.y if f != null else _corner_heights(c).y) + Catalog.WALL_H * (level + 1)
+	var xf := Transform3D(Basis(Vector3.UP, rotation_steps * PI / 2.0), Vector3(c.x, y, c.z))
+	if _roof_at(cx, cz, level) != null:
+		return _fail(xf, "Ya hay un techo acá")
+	if f == null:
+		return _fail(xf, "Necesita un cimiento debajo")
+	if _stairs_at(cx, cz) != null:
+		return _fail(xf, "Ahí hay una escalera")
+	var prefix := "r" if level == 0 else "r1"
+	if not _slab_supported(prefix, level, cx, cz):
+		return _fail(xf, "Necesita una pared que lo sostenga")
+	return _ok(xf, "%s:%d:%d" % [prefix, cx, cz])
 
 
 ## Altura del cimiento de esa casilla: la del cimiento hecho, la del vecino, o la del terreno más alto debajo.
@@ -433,36 +529,50 @@ func _compute_edge(id: String, aim: Vector3) -> Dictionary:
 	var dz := absf(aim.z - iz * CELL)
 	var center: Vector3
 	var yaw: float
-	var key: String
+	var tail: String
 	if dx < dz:
 		# El muro corre a lo largo de Z, sobre la línea x = ix * 3.
 		var cz := _cell_of(aim.z)
 		center = Vector3(ix * CELL, 0.0, (cz + 0.5) * CELL)
 		yaw = PI / 2.0
-		key = "e:x:%d:%d" % [ix, cz]
+		tail = "x:%d:%d" % [ix, cz]
 	else:
 		var cx := _cell_of(aim.x)
 		center = Vector3((cx + 0.5) * CELL, 0.0, iz * CELL)
 		yaw = 0.0
-		key = "e:z:%d:%d" % [cx, iz]
+		tail = "z:%d:%d" % [cx, iz]
 	var base := -1e9
 	var has_floor := false
-	for s in _edge_sides(key):
+	for s in _edge_sides("e:" + tail):
 		var f = _floor_at(s.x, s.y)
 		if f != null:
 			has_floor = true
 			base = maxf(base, f.global_position.y)
+	# Si apuntás a la altura del piso de arriba, la pieza va arriba (sobre el entrepiso).
+	var level := 0
+	if has_floor and id != "palisade" and aim.y >= base + Catalog.WALL_H - 0.15:
+		level = 1
+	var key := ("e:" if level == 0 else "e1:") + tail
 	var along := Vector3(cos(yaw), 0.0, -sin(yaw)) * 1.5
-	if not has_floor:
+	if level == 1:
+		base += Catalog.WALL_H
+	elif not has_floor:
 		base = maxf(_ground(center.x, center.z), maxf(_ground(center.x + along.x, center.z + along.z),
 			_ground(center.x - along.x, center.z - along.z)))
 		if id == "palisade":
 			base -= 0.15
 	var xf := Transform3D(Basis(Vector3.UP, yaw), Vector3(center.x, base, center.z))
-	if pieces.get(key) != null and is_instance_valid(pieces.get(key)):
+	if _piece(key) != null:
 		return _fail(xf, "Ya hay una pieza en ese borde")
 	if id != "palisade" and not has_floor:
 		return _fail(xf, "Necesita un cimiento al lado")
+	if level == 1:
+		var has_deck := false
+		for s in _edge_sides(key):
+			if _deck_at(s.x, s.y) != null:
+				has_deck = true
+		if not has_deck:
+			return _fail(xf, "Arriba necesita un entrepiso al lado")
 	if _in_settlement(center):
 		return _fail(xf, "Muy cerca de la aldea")
 	if not has_floor:

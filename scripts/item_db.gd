@@ -11,7 +11,7 @@ const ITEMS := {
 	"Palo": {"icon": "stick", "stack": 40, "color": Color(0.62, 0.48, 0.24),
 		"desc": "Se saca de arbustos y árboles finos. Sirve para las piezas de paja."},
 	"Tronco": {"icon": "log", "stack": 20, "color": Color(0.44, 0.30, 0.17),
-		"desc": "Madera de los árboles. Sirve para mejorar piezas a madera y para fogatas y cofres."},
+		"desc": "Madera de los árboles. Sirve para mejorar piezas a madera y para fogatas."},
 	"Piedra": {"icon": "stone", "stack": 30, "color": Color(0.52, 0.51, 0.50),
 		"desc": "Sale de las rocas. Sirve para mejorar piezas a piedra y para fogatas."},
 	"Hierro": {"icon": "ore_iron", "stack": 20, "color": Color(0.40, 0.27, 0.24),

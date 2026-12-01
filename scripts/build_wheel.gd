@@ -12,12 +12,12 @@ const COL_ICON := Color(0.93, 0.88, 0.74)
 const COL_BAD := Color(1.0, 0.50, 0.40)
 const COL_GOLD := Color(1.0, 0.82, 0.40)
 
-const R_OUT := 235.0
-const R_IN := 96.0
+const R_OUT := 250.0
+const R_IN := 100.0
 const DEADZONE := 60.0           # cerca del centro no se elige nada (queda la pieza de siempre)
 const GAP := 0.014               # separación entre sectores (radianes)
 
-var items: Array = []            # [{"id", "name", "cost", "afford", "needs"}]
+var items: Array = []            # [{"id", "name", "full", "cost", "afford", "needs"}]
 var current := 0                 # pieza elegida hasta ahora
 var hover := -1                  # sector bajo el mouse (-1 = ninguno)
 var is_open := false
@@ -92,19 +92,19 @@ func _draw() -> void:
 		var mp := c + Vector2.from_angle(mid) * (R_IN + R_OUT) * 0.5
 		var item: Dictionary = items[i]
 		_draw_icon(String(item["id"]), mp + Vector2(0.0, -16.0), COL_ICON if bool(item["afford"]) else COL_BAD)
-		draw_string(font, mp + Vector2(-62.0, 30.0), String(item["name"]), HORIZONTAL_ALIGNMENT_CENTER, 124.0, 15, COL_TEXT)
-		draw_string(font, mp + Vector2(-62.0, 48.0), String(item["cost"]), HORIZONTAL_ALIGNMENT_CENTER, 124.0, 13,
+		draw_string(font, mp + Vector2(-60.0, 30.0), String(item["name"]), HORIZONTAL_ALIGNMENT_CENTER, 120.0, 14, COL_TEXT)
+		draw_string(font, mp + Vector2(-60.0, 47.0), String(item["cost"]), HORIZONTAL_ALIGNMENT_CENTER, 120.0, 12,
 			COL_TEXT if bool(item["afford"]) else COL_BAD)
 
 	# Centro: la pieza señalada (o la elegida) con su costo y lo que necesita.
 	draw_circle(c, R_IN - 10.0, COL_BG)
 	var show := hover if hover >= 0 else current
 	var info: Dictionary = items[show]
-	draw_string(font, c + Vector2(-80.0, -26.0), String(info["name"]), HORIZONTAL_ALIGNMENT_CENTER, 160.0, 20, COL_GOLD)
-	draw_string(font, c + Vector2(-80.0, -2.0), String(info["cost"]), HORIZONTAL_ALIGNMENT_CENTER, 160.0, 14,
+	draw_string(font, c + Vector2(-90.0, -26.0), String(info["full"]), HORIZONTAL_ALIGNMENT_CENTER, 180.0, 18, COL_GOLD)
+	draw_string(font, c + Vector2(-90.0, -2.0), String(info["cost"]), HORIZONTAL_ALIGNMENT_CENTER, 180.0, 14,
 		COL_TEXT if bool(info["afford"]) else COL_BAD)
-	draw_string(font, c + Vector2(-80.0, 22.0), "Necesita:", HORIZONTAL_ALIGNMENT_CENTER, 160.0, 12, COL_LINE.lightened(0.6))
-	draw_string(font, c + Vector2(-80.0, 38.0), String(info["needs"]), HORIZONTAL_ALIGNMENT_CENTER, 160.0, 12, COL_TEXT)
+	draw_string(font, c + Vector2(-90.0, 22.0), "Necesita:", HORIZONTAL_ALIGNMENT_CENTER, 180.0, 12, COL_LINE.lightened(0.6))
+	draw_string(font, c + Vector2(-90.0, 38.0), String(info["needs"]), HORIZONTAL_ALIGNMENT_CENTER, 180.0, 11, COL_TEXT)
 	draw_string(font, c + Vector2(-100.0, R_OUT + 34.0), "Mové el mouse y soltá el clic derecho para elegir", HORIZONTAL_ALIGNMENT_CENTER, 200.0, 14, COL_TEXT)
 
 
@@ -148,9 +148,18 @@ func _draw_icon(id: String, p: Vector2, col: Color) -> void:
 			draw_colored_polygon(PackedVector2Array([p + Vector2(-9, 8), p + Vector2(0, -20), p + Vector2(9, 8)]), col)
 			draw_line(p + Vector2(-22, 16), p + Vector2(18, 8), col, 4.0)
 			draw_line(p + Vector2(-18, 8), p + Vector2(22, 16), col, 4.0)
-		"chest":
-			draw_rect(Rect2(p + Vector2(-22, -4), Vector2(44, 22)), col, false, 2.5)
-			draw_colored_polygon(PackedVector2Array([p + Vector2(-22, -4), p + Vector2(-18, -16), p + Vector2(18, -16), p + Vector2(22, -4)]), col)
-			draw_rect(Rect2(p + Vector2(-3, -3), Vector2(6, 8)), COL_BG)
+		"window":
+			draw_rect(Rect2(p + Vector2(-24, -16), Vector2(48, 34)), col, false, 2.0)
+			draw_rect(Rect2(p + Vector2(-9, -8), Vector2(18, 16)), col, false, 2.0)
+			draw_line(p + Vector2(0, -8), p + Vector2(0, 8), col, 1.5)
+			draw_line(p + Vector2(-9, 0), p + Vector2(9, 0), col, 1.5)
+		"deck":
+			draw_colored_polygon(PackedVector2Array([p + Vector2(-26, 0), p + Vector2(0, -12), p + Vector2(26, 0), p + Vector2(0, 12)]), col)
+			draw_line(p + Vector2(-20, 6), p + Vector2(-20, 20), col, 3.0)
+			draw_line(p + Vector2(20, 6), p + Vector2(20, 20), col, 3.0)
+			draw_line(p + Vector2(0, 12), p + Vector2(0, 24), col, 3.0)
+		"stairs":
+			for k in 4:
+				draw_rect(Rect2(p + Vector2(-24 + k * 12, 14 - k * 9), Vector2(12, 6 + k * 9)), col)
 		_:
 			draw_circle(p, 14.0, col)

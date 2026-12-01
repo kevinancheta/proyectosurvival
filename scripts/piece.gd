@@ -14,7 +14,6 @@ var tier := 0                  # 0 paja, 1 madera, 2 piedra, 3 metal
 var key := ""                  # casilla o borde que ocupa (lo usa el Builder)
 var built := true
 var hp := 1.0
-var store: Dictionary = {}     # contenido, si es un cofre
 var door_open := false
 
 var _model: Node3D
@@ -79,18 +78,7 @@ func get_prompt(tool_id: String = "axe") -> String:
 		lines.append("Destruir %s (%d%%)" % [pname, int(100.0 * hp / Catalog.max_hp(id, tier))])
 	if id == "door":
 		lines.append("@[E] %s la puerta" % ("Cerrar" if door_open else "Abrir"))
-	elif id == "chest":
-		lines.append("@[E] Guardar todo / sacar todo  (%s)" % _store_text())
 	return "\n".join(lines)
-
-
-func _store_text() -> String:
-	if store.is_empty():
-		return "vacío"
-	var parts := PackedStringArray()
-	for item in store:
-		parts.append("%s ×%d" % [item, store[item]])
-	return ", ".join(parts)
 
 
 ## Lo llama el jugador en cada golpe con hacha o pico.
@@ -137,8 +125,6 @@ func _break() -> void:
 	var c := Catalog.cost(id, tier)
 	for item in c:
 		_drop(item, int(c[item]) / 2)
-	for item in store:
-		_drop(item, int(store[item]))
 	destroyed.emit(self)
 	queue_free()
 
@@ -172,7 +158,7 @@ func _pulse() -> void:
 
 # --------------------------------------------------------------- interacción
 
-func interact(player) -> void:
+func interact(_player) -> void:
 	if id == "door":
 		door_open = not door_open
 		var pivot: Node3D = _model.get_node_or_null("DoorPivot")
@@ -183,13 +169,3 @@ func interact(player) -> void:
 			_door_tween = tw
 			tw.tween_property(pivot, "rotation:y", -1.75 if door_open else 0.0, 0.25) \
 				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	elif id == "chest":
-		if player.inventory.items.is_empty():
-			for item in store.keys():
-				player.collect(item, int(store[item]))
-			store.clear()
-		else:
-			for item in player.inventory.items.keys():
-				var n: int = player.inventory.get_count(item)
-				player.inventory.remove(item, n)
-				store[item] = int(store.get(item, 0)) + n

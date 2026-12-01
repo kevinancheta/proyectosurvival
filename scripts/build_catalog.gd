@@ -8,6 +8,10 @@ const MedievalFactory := preload("res://scripts/medieval_factory.gd")
 
 const CELL := 3.0
 const WALL_H := 2.6
+const WINDOW_HALF_W := 0.6      # medio ancho del hueco de la ventana
+const WINDOW_SILL := 1.0        # altura del borde de abajo del hueco
+const WINDOW_TOP := 1.95        # altura del borde de arriba
+const STAIR_W := 2.7            # ancho de la escalera
 
 const TIERS := ["Paja", "Madera", "Piedra", "Metal"]
 const TIER_ITEM := ["Palo", "Tronco", "Piedra", "Hierro"]   # con qué se paga cada nivel
@@ -29,19 +33,21 @@ const METAL := Color(0.27, 0.29, 0.33)
 const METAL_LIGHT := Color(0.42, 0.45, 0.50)
 
 ## Orden en el que se recorren con la rueda del mouse.
-const ORDER := ["floor", "wall", "door", "roof", "palisade", "campfire", "chest"]
+const ORDER := ["floor", "wall", "window", "door", "stairs", "deck", "roof", "palisade", "campfire"]
 
 ## snap: "cell" = va en una casilla de la grilla, "edge" = en el borde entre casillas,
 ## "free" = donde apuntes. units: costo base (piezas con niveles). cost: costo fijo (sin niveles).
 ## hp: solo para piezas sin niveles (las demás nacen con STRAW_HP). needs: qué pide el plano para poder ponerla.
 const PIECES := {
-	"floor":    {"name": "Cimiento",         "units": 8, "snap": "cell", "needs": "Suelo firme, fuera del agua"},
-	"wall":     {"name": "Pared",            "units": 8, "snap": "edge", "needs": "Borde de un cimiento"},
-	"door":     {"name": "Pared con puerta", "units": 6, "snap": "edge", "needs": "Borde de un cimiento"},
-	"roof":     {"name": "Techo",            "units": 8, "snap": "cell", "needs": "Cimiento con una pared al lado"},
-	"palisade": {"name": "Empalizada",       "units": 6, "snap": "edge", "needs": "Suelo firme, fuera del agua"},
-	"campfire": {"name": "Fogata",           "cost": {"Tronco": 2, "Piedra": 3}, "hp": 20.0, "snap": "free", "needs": "Suelo firme, fuera del agua"},
-	"chest":    {"name": "Cofre",            "cost": {"Tronco": 5},              "hp": 40.0, "snap": "free", "needs": "Suelo firme, fuera del agua"},
+	"floor":    {"name": "Cimiento",          "short": "Cimiento",  "units": 8,  "snap": "cell", "needs": "Suelo firme, fuera del agua"},
+	"wall":     {"name": "Pared",             "short": "Pared",     "units": 8,  "snap": "edge", "needs": "Borde de un cimiento o entrepiso"},
+	"window":   {"name": "Pared con ventana", "short": "Ventana",   "units": 7,  "snap": "edge", "needs": "Borde de un cimiento o entrepiso"},
+	"door":     {"name": "Pared con puerta",  "short": "Puerta",    "units": 6,  "snap": "edge", "needs": "Borde de un cimiento o entrepiso"},
+	"stairs":   {"name": "Escalera",          "short": "Escalera",  "units": 10, "snap": "cell", "needs": "Cimiento libre, junto a un entrepiso"},
+	"deck":     {"name": "Entrepiso",         "short": "Entrepiso", "units": 8,  "snap": "cell", "needs": "Cimiento con paredes abajo"},
+	"roof":     {"name": "Techo",             "short": "Techo",     "units": 8,  "snap": "cell", "needs": "Pared al lado (sobre cimiento o entrepiso)"},
+	"palisade": {"name": "Empalizada",        "short": "Empalizada", "units": 6, "snap": "edge", "needs": "Suelo firme, fuera del agua"},
+	"campfire": {"name": "Fogata",            "short": "Fogata",    "cost": {"Tronco": 2, "Piedra": 3}, "hp": 20.0, "snap": "free", "needs": "Suelo firme, fuera del agua"},
 }
 
 
@@ -73,15 +79,18 @@ static func cost_text(c: Dictionary) -> String:
 static func make_model(id: String, tier: int = 0) -> Node3D:
 	match id:
 		"floor": return _floor(tier)
-		"wall": return _wall(false, tier)
-		"door": return _wall(true, tier)
+		"deck": return _floor(tier, 0.3)
+		"wall": return _wall("wall", tier)
+		"door": return _wall("door", tier)
+		"window": return _wall("window", tier)
+		"stairs": return _stairs(tier)
 		"roof": return _roof(tier)
 		"palisade": return _palisade(tier)
 		"campfire":
 			var model := MedievalFactory.make_campfire(5)
 			_add_body(model, _cyl_shape(0.9, 0.7), Vector3(0.0, 0.35, 0.0))
 			return model
-	return _chest()
+	return _floor(tier)
 
 
 ## Igual que el modelo pero sin fuego, luces ni colisiones: para el fantasma.
@@ -149,11 +158,11 @@ static func _surface(b, tier: int, x0: float, x1: float, y0: float, y1: float, s
 					Vector3(span, 0.07, 0.27), METAL_LIGHT, false)
 
 
-static func _floor(tier: int) -> Node3D:
-	var b := MeshBuilder.new(11 + tier)
+static func _floor(tier: int, thick: float = 0.5) -> Node3D:
+	var b := MeshBuilder.new(11 + tier + (5 if thick < 0.4 else 0))
 	var cols := [STRAW_B, PLANK, STONE_B, METAL]
 	var lines := [STRAW_A, LOG_DARK, Color(0.30, 0.30, 0.30), METAL_LIGHT]
-	b.box(Transform3D(Basis.IDENTITY, Vector3(0.0, -0.25, 0.0)), Vector3(CELL, 0.5, CELL), cols[tier])
+	b.box(Transform3D(Basis.IDENTITY, Vector3(0.0, -thick * 0.5, 0.0)), Vector3(CELL, thick, CELL), cols[tier])
 	for i in 5:
 		var x := -1.2 + i * 0.6
 		b.box(Transform3D(Basis.IDENTITY, Vector3(x, 0.005, 0.0)), Vector3(0.04, 0.02, CELL), lines[tier], false)
@@ -164,8 +173,9 @@ static func _floor(tier: int) -> Node3D:
 	return b.build("Floor")
 
 
-static func _wall(with_door: bool, tier: int) -> Node3D:
-	var b := MeshBuilder.new(20 + tier + (4 if with_door else 0))
+static func _wall(kind: String, tier: int) -> Node3D:
+	var with_door := kind == "door"
+	var b := MeshBuilder.new(20 + tier + (4 if with_door else 0) + (8 if kind == "window" else 0))
 	var top := WALL_H
 	if with_door:
 		_surface(b, tier, -CELL * 0.5, -0.6, -0.6, top, 1)
@@ -174,10 +184,34 @@ static func _wall(with_door: bool, tier: int) -> Node3D:
 		b.add_box_collider(Transform3D(Basis.IDENTITY, Vector3(-1.05, 0.7, 0.0)), Vector3(0.9, 2.6, 0.34))
 		b.add_box_collider(Transform3D(Basis.IDENTITY, Vector3(1.05, 0.7, 0.0)), Vector3(0.9, 2.6, 0.34))
 		b.add_box_collider(Transform3D(Basis.IDENTITY, Vector3(0.0, 2.3, 0.0)), Vector3(1.2, 0.8, 0.34))
+	elif kind == "window":
+		# Pared con un hueco de ventana (abierto: el vidrio o los postigos se van a craftear después).
+		_surface(b, tier, -CELL * 0.5, -WINDOW_HALF_W, -0.6, top, 1)
+		_surface(b, tier, WINDOW_HALF_W, CELL * 0.5, -0.6, top, 2)
+		_surface(b, tier, -WINDOW_HALF_W, WINDOW_HALF_W, -0.6, WINDOW_SILL, 3)
+		_surface(b, tier, -WINDOW_HALF_W, WINDOW_HALF_W, WINDOW_TOP, top, 4)
+		var side_w := CELL * 0.5 - WINDOW_HALF_W
+		var side_x := WINDOW_HALF_W + side_w * 0.5
+		b.add_box_collider(Transform3D(Basis.IDENTITY, Vector3(-side_x, 0.9, 0.0)), Vector3(side_w, 3.4, 0.34))
+		b.add_box_collider(Transform3D(Basis.IDENTITY, Vector3(side_x, 0.9, 0.0)), Vector3(side_w, 3.4, 0.34))
+		b.add_box_collider(Transform3D(Basis.IDENTITY, Vector3(0.0, (WINDOW_SILL - 0.6) * 0.5, 0.0)), Vector3(WINDOW_HALF_W * 2.0, WINDOW_SILL + 0.6, 0.34))
+		b.add_box_collider(Transform3D(Basis.IDENTITY, Vector3(0.0, (WINDOW_TOP + top) * 0.5, 0.0)), Vector3(WINDOW_HALF_W * 2.0, top - WINDOW_TOP, 0.34))
+		# Marco de madera alrededor del hueco.
+		var fh := WINDOW_TOP - WINDOW_SILL
+		for sx in [-WINDOW_HALF_W, WINDOW_HALF_W]:
+			b.box(Transform3D(Basis.IDENTITY, Vector3(sx, (WINDOW_SILL + WINDOW_TOP) * 0.5, 0.0)), Vector3(0.1, fh + 0.1, 0.3), PLANK, false)
+		for sy in [WINDOW_SILL, WINDOW_TOP]:
+			b.box(Transform3D(Basis.IDENTITY, Vector3(0.0, sy, 0.0)), Vector3(WINDOW_HALF_W * 2.0 + 0.1, 0.1, 0.3), PLANK, false)
 	else:
 		_surface(b, tier, -CELL * 0.5, CELL * 0.5, -0.6, top)
 		b.add_box_collider(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.9, 0.0)), Vector3(CELL, 3.4, 0.34))
-	var model := b.build("Door" if with_door else "Wall")
+	var model := b.build("Door" if with_door else ("Window" if kind == "window" else "Wall"))
+	if kind == "window":
+		# Punto donde se va a colgar la ventana que se craftee más adelante.
+		var slot := Node3D.new()
+		slot.name = "WindowSlot"
+		slot.position = Vector3(0.0, (WINDOW_SILL + WINDOW_TOP) * 0.5, 0.0)
+		model.add_child(slot)
 	if with_door:
 		# La hoja gira sobre una bisagra a la izquierda del hueco.
 		var leaf_cols := [STRAW_B, PLANK, LOG_DARK, METAL]
@@ -193,6 +227,29 @@ static func _wall(with_door: bool, tier: int) -> Node3D:
 		pivot.add_child(lb.build("Leaf"))
 		model.add_child(pivot)
 	return model
+
+
+## Escalera: sube WALL_H (un piso) a lo largo de la casilla, hacia +X del modelo. Los escalones se ven de a uno,
+## pero se camina por una rampa lisa (la colisión) para no trabarse.
+static func _stairs(tier: int) -> Node3D:
+	var b := MeshBuilder.new(50 + tier)
+	var cols := [STRAW_B, PLANK, STONE_B, METAL]
+	var steps := 13
+	var rise := WALL_H / steps
+	var run := CELL / steps
+	for i in steps:
+		var h := (i + 1) * rise
+		var x := -CELL * 0.5 + (i + 0.5) * run
+		b.box(Transform3D(Basis.IDENTITY, Vector3(x, h * 0.5, 0.0)), Vector3(run, h, STAIR_W),
+			cols[tier] if i % 2 == 0 else cols[tier].darkened(0.12), false)
+	for sz in [-STAIR_W * 0.5, STAIR_W * 0.5]:
+		b.box(Transform3D(Basis.IDENTITY, Vector3(0.0, WALL_H * 0.25, sz)), Vector3(CELL, WALL_H * 0.5 + 0.1, 0.12), LOG_DARK, false)
+	var ang := atan2(WALL_H, CELL)
+	var slope := sqrt(CELL * CELL + WALL_H * WALL_H)
+	var n := Vector2(-sin(ang), cos(ang))
+	var center := Vector2(0.0, WALL_H * 0.5) - n * 0.2
+	b.add_box_collider(Transform3D(Basis(Vector3.BACK, ang), Vector3(center.x, center.y, 0.0)), Vector3(slope, 0.4, STAIR_W))
+	return b.build("Stairs")
 
 
 static func _roof(tier: int) -> Node3D:
@@ -232,16 +289,6 @@ static func _palisade(tier: int) -> Node3D:
 				b.cone(Transform3D(Basis.IDENTITY, Vector3(-1.2 + i * 0.4, 2.8, 0.0)), 0.1, 0.35, 4, METAL_LIGHT)
 	b.add_box_collider(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.9, 0.0)), Vector3(CELL, 3.2, 0.4))
 	return b.build("Palisade")
-
-
-static func _chest() -> Node3D:
-	var b := MeshBuilder.new(17)
-	b.box(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.3, 0.0)), Vector3(1.1, 0.6, 0.65), PLANK)
-	b.box(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.66, 0.0)), Vector3(1.14, 0.14, 0.69), LOG, false)
-	for s in [-0.4, 0.4]:
-		b.box(Transform3D(Basis.IDENTITY, Vector3(s, 0.4, 0.0)), Vector3(0.1, 0.8, 0.72), MedievalFactory.SLATE, false)
-	b.box(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.5, 0.35)), Vector3(0.14, 0.2, 0.05), MedievalFactory.GOLD, false)
-	return b.build("Chest")
 
 
 static func _cyl_shape(radius: float, height: float) -> Shape3D:

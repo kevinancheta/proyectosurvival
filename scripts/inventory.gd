@@ -1,7 +1,7 @@
 extends RefCounted
 ## Mochila del jugador: cuenta cuántos objetos de cada tipo lleva.
 ## La interfaz de siempre (add, get_count, remove, items, changed) no cambió, así que la recolección,
-## la construcción y los cofres siguen funcionando igual. slots() reparte lo que hay en casilleros para dibujarlo.
+## la construcción sigue funcionando igual. slots() reparte lo que hay en casilleros para dibujarlo.
 
 const ItemDB := preload("res://scripts/item_db.gd")
 
