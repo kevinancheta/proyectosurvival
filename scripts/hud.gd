@@ -5,7 +5,7 @@ extends CanvasLayer
 
 const ItemDB := preload("res://scripts/item_db.gd")
 
-const TOOLS := ["axe", "pickaxe", "hammer"]
+const TOOLS := ["axe", "pickaxe", "plan", "hammer"]
 const GRID_COLUMNS := 6
 const GRID_MIN_SLOTS := 24      # casilleros que se dibujan aunque estén vacíos
 const SLOT_SIZE := 76.0
@@ -84,7 +84,7 @@ func _build_top() -> void:
 
 	var help := _make_label(15)
 	help.position = Vector2(16, 48)
-	help.text = "WASD moverte  ·  Shift correr  ·  Espacio saltar  ·  Clic izquierdo golpear  ·  1 / 2 / 3 cambiar herramienta (3 = martillo, para construir)  ·  E usar  ·  G poner barril de pólvora  ·  Tab mochila  ·  Esc soltar el mouse"
+	help.text = "WASD moverte  ·  Shift correr  ·  Espacio saltar  ·  Clic izquierdo golpear  ·  1 / 2 / 3 / 4 cambiar herramienta (3 = plano para construir, 4 = martillo para mejorar)  ·  E usar  ·  G poner barril de pólvora  ·  Tab mochila  ·  Esc soltar el mouse"
 	add_child(help)
 
 
@@ -116,7 +116,7 @@ func _build_center() -> void:
 	_target_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_target_label)
 
-	# Qué pieza estás por construir (solo con el martillo)
+	# Qué pieza estás por construir (solo con el plano)
 	_build_label = _make_label(17)
 	_build_label.anchor_left = 0.5
 	_build_label.anchor_right = 0.5
@@ -149,8 +149,8 @@ func _build_hotbar() -> void:
 	bar.anchor_right = 0.5
 	bar.anchor_top = 1.0
 	bar.anchor_bottom = 1.0
-	bar.offset_left = -240.0
-	bar.offset_right = 240.0
+	bar.offset_left = -320.0
+	bar.offset_right = 320.0
 	bar.offset_bottom = -16.0
 	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER

@@ -1,6 +1,6 @@
 extends RefCounted
-## Las piezas que se pueden construir, como en Rust: se colocan de PAJA y después se mejoran
-## con el martillo a madera, piedra o metal. Cada nivel cuesta un material distinto.
+## Las piezas que se pueden construir, como en Rust: se colocan con el PLANO siempre de PAJA (100 de vida) y
+## después se mejoran con el MARTILLO a madera, piedra o metal. Cada nivel cuesta un material distinto.
 ## Medidas: la grilla es de 3 m. Un muro mide 3 m de largo y 2.6 m de alto sobre el piso.
 
 const MeshBuilder := preload("res://scripts/mesh_builder.gd")
@@ -11,7 +11,8 @@ const WALL_H := 2.6
 
 const TIERS := ["Paja", "Madera", "Piedra", "Metal"]
 const TIER_ITEM := ["Palo", "Tronco", "Piedra", "Hierro"]   # con qué se paga cada nivel
-const TIER_HP := [0.5, 1.0, 2.5, 4.0]                        # cuánto aguanta cada nivel
+const STRAW_HP := 100.0                                      # vida de toda pieza de paja
+const TIER_HP_MULT := [1.0, 2.5, 6.0, 10.0]                  # paja 100, madera 250, piedra 600, metal 1000
 const TIER_COST := [1.0, 0.8, 1.2, 0.7]                      # multiplicador del costo base
 
 const LOG := Color(0.43, 0.30, 0.18)
@@ -32,14 +33,15 @@ const ORDER := ["floor", "wall", "door", "roof", "palisade", "campfire", "chest"
 
 ## snap: "cell" = va en una casilla de la grilla, "edge" = en el borde entre casillas,
 ## "free" = donde apuntes. units: costo base (piezas con niveles). cost: costo fijo (sin niveles).
+## hp: solo para piezas sin niveles (las demás nacen con STRAW_HP). needs: qué pide el plano para poder ponerla.
 const PIECES := {
-	"floor":    {"name": "Piso",             "units": 8, "hp": 60.0, "snap": "cell"},
-	"wall":     {"name": "Pared",            "units": 8, "hp": 60.0, "snap": "edge"},
-	"door":     {"name": "Pared con puerta", "units": 6, "hp": 45.0, "snap": "edge"},
-	"roof":     {"name": "Techo",            "units": 8, "hp": 40.0, "snap": "cell"},
-	"palisade": {"name": "Empalizada",       "units": 6, "hp": 50.0, "snap": "edge"},
-	"campfire": {"name": "Fogata",           "cost": {"Tronco": 2, "Piedra": 3}, "hp": 20.0, "snap": "free"},
-	"chest":    {"name": "Cofre",            "cost": {"Tronco": 5},              "hp": 40.0, "snap": "free"},
+	"floor":    {"name": "Cimiento",         "units": 8, "snap": "cell", "needs": "Suelo firme, fuera del agua"},
+	"wall":     {"name": "Pared",            "units": 8, "snap": "edge", "needs": "Borde de un cimiento"},
+	"door":     {"name": "Pared con puerta", "units": 6, "snap": "edge", "needs": "Borde de un cimiento"},
+	"roof":     {"name": "Techo",            "units": 8, "snap": "cell", "needs": "Cimiento con una pared al lado"},
+	"palisade": {"name": "Empalizada",       "units": 6, "snap": "edge", "needs": "Suelo firme, fuera del agua"},
+	"campfire": {"name": "Fogata",           "cost": {"Tronco": 2, "Piedra": 3}, "hp": 20.0, "snap": "free", "needs": "Suelo firme, fuera del agua"},
+	"chest":    {"name": "Cofre",            "cost": {"Tronco": 5},              "hp": 40.0, "snap": "free", "needs": "Suelo firme, fuera del agua"},
 }
 
 
@@ -55,7 +57,9 @@ static func cost(id: String, tier: int) -> Dictionary:
 
 
 static func max_hp(id: String, tier: int) -> float:
-	return float(PIECES[id]["hp"]) * (TIER_HP[tier] if is_tiered(id) else 1.0)
+	if not is_tiered(id):
+		return float(PIECES[id]["hp"])
+	return STRAW_HP * float(TIER_HP_MULT[tier])
 
 
 static func cost_text(c: Dictionary) -> String:

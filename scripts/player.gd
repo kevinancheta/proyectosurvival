@@ -1,7 +1,8 @@
 extends CharacterBody3D
 ## Jugador en primera persona. Se arma todo por código, no necesita escena propia.
 ## Controles: WASD o flechas = moverte, Shift = correr, Espacio = saltar,
-## clic izquierdo = golpear, 1 / 2 / rueda del mouse = hacha o pico, Esc = soltar el mouse.
+## clic izquierdo = golpear, 1 / 2 / 3 / 4 / rueda del mouse = hacha, pico, plano (construir) o martillo (mejorar),
+## Esc = soltar el mouse. Con el plano: clic derecho mantenido = menú circular, R = girar la pieza.
 
 signal target_changed(text: String)          # lo que estás apuntando ("" si nada)
 signal collected(item: String, amount: int)  # cuando recogés algo
@@ -21,7 +22,7 @@ const GRAVITY := 20.0
 const REACH := 3.4              # alcance de los golpes, en metros
 const SWING_COOLDOWN := 0.55    # segundos entre golpes
 const SWING_HIT_DELAY := 0.16   # cuándo, dentro del golpe, pega de verdad
-const TOOL_IDS := ["axe", "pickaxe", "hammer"]
+const TOOL_IDS := ["axe", "pickaxe", "plan", "hammer"]   # 3 = plano (construir), 4 = martillo (mejorar)
 const TOOL_POS := Vector3(0.38, -0.58, -0.62)   # dónde se ve la herramienta (relativo a la cámara)
 const TOOL_REST := Vector3(-0.2, 0.35, 0.15)    # cómo la lleva en reposo (x = inclinación, y = giro hacia la mira, z = ladeo)
 
@@ -77,6 +78,19 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if builder != null and builder.wheel_open:
+		# Con el menú circular abierto la cámara queda quieta: el mouse solo elige.
+		var ev_click := event as InputEventMouseButton
+		if ev_click != null and ev_click.pressed and ev_click.button_index == MOUSE_BUTTON_LEFT:
+			builder.close_wheel(true)
+			_swing_cd = 0.4
+		elif event is InputEventKey and (event as InputEventKey).pressed and (event as InputEventKey).keycode == KEY_ESCAPE:
+			builder.close_wheel(false)
+			_swing_cd = 0.4
+		elif ev_click != null and not ev_click.pressed and ev_click.button_index == MOUSE_BUTTON_RIGHT:
+			builder.close_wheel(true)
+			_swing_cd = 0.4
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var motion := event as InputEventMouseMotion
 		rotate_y(-motion.relative.x * mouse_sensitivity)
@@ -92,10 +106,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif key.keycode == KEY_2:
 				equip("pickaxe")
 			elif key.keycode == KEY_3:
+				equip("plan")
+			elif key.keycode == KEY_4:
 				equip("hammer")
-			elif key.keycode == KEY_Q and current_tool == "hammer":
-				builder.cycle(1)
-			elif key.keycode == KEY_R and current_tool == "hammer":
+			elif key.keycode == KEY_R and current_tool == "plan":
 				builder.rotate_piece()
 			elif key.keycode == KEY_E:
 				interact()
@@ -108,18 +122,19 @@ func _unhandled_input(event: InputEvent) -> void:
 				if click.button_index == MOUSE_BUTTON_LEFT:
 					Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 					_swing_cd = 0.4  # que el clic que vuelve al juego no cuente como golpe
-			elif click.button_index == MOUSE_BUTTON_RIGHT and current_tool == "hammer" and mount == null:
-				_hammer_upgrade()
+			elif click.button_index == MOUSE_BUTTON_LEFT and _swing_cd <= 0.0 and mount == null:
+				# El plano y el martillo actúan con un clic (no se repiten al mantener apretado).
+				if current_tool == "plan":
+					_plan_click()
+				elif current_tool == "hammer":
+					_hammer_click()
+			elif click.button_index == MOUSE_BUTTON_RIGHT and current_tool == "plan" and mount == null:
+				builder.open_wheel()   # menú circular: se elige soltando el clic derecho
 			elif click.button_index == MOUSE_BUTTON_WHEEL_UP:
-				if current_tool == "hammer":
-					builder.cycle(-1)
-				else:
-					_cycle_tool(-1)
+				_cycle_tool(-1)
 			elif click.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-				if current_tool == "hammer":
-					builder.cycle(1)
-				else:
-					_cycle_tool(1)
+				_cycle_tool(1)
+
 
 
 func _physics_process(delta: float) -> void:
@@ -151,10 +166,8 @@ func _physics_process(delta: float) -> void:
 	_update_target()
 	if _swing_cd <= 0.0 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED \
 			and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-		if current_tool != "hammer":
+		if current_tool == "axe" or current_tool == "pickaxe":
 			_start_swing()
-		else:
-			_hammer_click()
 
 
 ## Lo llaman los objetos sueltos cuando los recogés.
@@ -184,7 +197,7 @@ func equip(tool_id: String) -> void:
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_swing_cd = 0.25
 	if builder:
-		builder.set_active(current_tool == "hammer")
+		builder.set_active(current_tool == "plan")
 	_target_text = "?"  # fuerza a actualizar el texto, que depende de la herramienta
 	tool_changed.emit(current_tool)
 
@@ -200,7 +213,7 @@ func setup_building(world: Node3D, container: Node3D) -> void:
 	builder.name = "Builder"
 	add_child(builder)
 	builder.setup(self, world, container)
-	builder.set_active(current_tool == "hammer")
+	builder.set_active(current_tool == "plan")
 
 
 func _show_current_tool() -> void:
@@ -274,16 +287,16 @@ func _start_swing() -> void:
 	get_tree().create_timer(SWING_HIT_DELAY).timeout.connect(_apply_hit)
 
 
-## Martillo, clic izquierdo: coloca la pieza que elegiste (de paja).
-func _hammer_click() -> void:
+## Plano, clic izquierdo: coloca la pieza elegida (siempre de paja).
+func _plan_click() -> void:
 	if builder.try_place():
-		_start_swing_visual()
+		_start_tap_visual()
 	else:
-		_swing_cd = 0.4
+		_swing_cd = 0.3
 
 
-## Martillo, clic derecho: mejora la pieza que apuntás al siguiente nivel.
-func _hammer_upgrade() -> void:
+## Martillo, clic izquierdo: mejora la pieza que apuntás al siguiente nivel (es lo único que hace).
+func _hammer_click() -> void:
 	var hit := _cast()
 	if hit.is_empty():
 		return
@@ -296,6 +309,17 @@ func _hammer_upgrade() -> void:
 		_target_text = "?"   # que se actualice el texto con el nuevo nivel
 	else:
 		builder.notice.emit(problem)
+		_swing_cd = 0.4
+
+
+## Un toquecito de la herramienta (para el plano al colocar).
+func _start_tap_visual() -> void:
+	_swing_cd = 0.3
+	if _swing_tween:
+		_swing_tween.kill()
+	_swing_tween = create_tween()
+	_swing_tween.tween_property(tool_pivot, "rotation:x", TOOL_REST.x - 0.35, 0.08)
+	_swing_tween.tween_property(tool_pivot, "rotation:x", TOOL_REST.x, 0.15)
 
 
 func _start_swing_visual() -> void:
@@ -345,7 +369,7 @@ func dismount() -> void:
 	_col.set_deferred("disabled", false)
 	tool_pivot.visible = true
 	if builder:
-		builder.set_active(current_tool == "hammer")
+		builder.set_active(current_tool == "plan")
 	_swing_cd = 0.4
 	_target_text = "?"      # fuerza a actualizar el texto de lo que apuntás
 

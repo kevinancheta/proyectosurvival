@@ -1,5 +1,5 @@
 extends RefCounted
-## Fabrica las herramientas que se ven en primera persona: hacha y pico de piedra.
+## Fabrica las herramientas que se ven en primera persona: hacha, pico, plano y martillo.
 ## El origen de cada herramienta es el extremo de abajo del mango, que apunta hacia +Y.
 ## Uso: ToolFactory.make("axe") o ToolFactory.make("pickaxe").
 
@@ -18,6 +18,9 @@ static func make(tool_id: String) -> Node3D:
 	mat.vertex_color_is_srgb = true
 	mat.roughness = 1.0
 
+	if tool_id == "plan":
+		_make_plan(root, mat)
+		return root
 	_add(root, _extrude(_handle_profile(), 0.04, WOOD), mat)
 	if tool_id == "hammer":
 		_add(root, _extrude(PackedVector2Array([Vector2(-0.10, 0.36), Vector2(0.10, 0.36),
@@ -27,6 +30,24 @@ static func make(tool_id: String) -> Node3D:
 	else:
 		_add(root, _extrude(_axe_profile(), 0.045, STONE), mat).rotation_degrees.y = HEAD_YAW
 	return root
+
+
+const PAPER := Color(0.88, 0.82, 0.62)
+const INK := Color(0.20, 0.34, 0.55)
+
+
+## El plano: una tablita de madera con un papel con trazos azules (se sostiene parado, mirando al jugador).
+static func _make_plan(root: Node3D, mat: Material) -> void:
+	_add(root, _extrude(_rect(-0.17, 0.0, 0.17, 0.44), 0.02, WOOD), mat)
+	_add(root, _extrude(_rect(-0.14, 0.03, 0.14, 0.41), 0.01, PAPER), mat).position.z = 0.014
+	_add(root, _extrude(_rect(-0.10, 0.31, 0.10, 0.325), 0.006, INK), mat).position.z = 0.022
+	_add(root, _extrude(_rect(-0.10, 0.22, 0.10, 0.235), 0.006, INK), mat).position.z = 0.022
+	_add(root, _extrude(_rect(-0.10, 0.10, -0.01, 0.20), 0.006, INK), mat).position.z = 0.022
+	_add(root, _extrude(_rect(0.02, 0.10, 0.10, 0.15), 0.006, INK), mat).position.z = 0.022
+
+
+static func _rect(x0: float, y0: float, x1: float, y1: float) -> PackedVector2Array:
+	return PackedVector2Array([Vector2(x0, y0), Vector2(x1, y0), Vector2(x1, y1), Vector2(x0, y1)])
 
 
 static func _add(root: Node3D, mesh: Mesh, mat: Material) -> MeshInstance3D:

@@ -22,7 +22,7 @@ La primera vez Godot tarda un momento en importar el proyecto. Si aparece algún
 | Shift | Correr |
 | Espacio | Saltar |
 | Clic izquierdo (mantenido) | Golpear: talar árboles y picar rocas |
-| 1 / 2 o rueda del mouse | Cambiar entre hacha y pico |
+| 1 / 2 / 3 / 4 o rueda del mouse | Hacha, pico, plano (construir) y martillo (mejorar) |
 | Esc | Soltar el mouse (clic para volver a capturarlo) |
 
 ## Recolección
@@ -81,37 +81,20 @@ Etapas del mapa: 1. [x] terreno por regiones, montañas, costa, nieve, chunks ·
 
 1. [x] Mundo base: terreno, bosque, jugador y ciclo de día y noche.
 2. [x] Recolección: talar árboles, picar rocas, inventario.
-3. [x] Construcción estilo Rust: piezas de paja que se mejoran a madera, piedra y metal.
+3. [x] Construcción estilo Rust: plano para construir (menú circular, reglas de soporte y agua) y martillo para mejorar de paja a madera, piedra y metal.
 4. [ ] Supervivencia: hambre, sed, frío y enemigos de noche.
 5. [ ] Servidor multijugador.
 6. [ ] Sistema de rey: trono, tributo, leyes.
 
-## Construcción (tecla 3, martillo) — estilo Rust
-- Rueda del mouse o Q: elegir pieza. R: girar. Clic izquierdo: colocarla (siempre de **paja**, se paga al instante).
-- Clic derecho apuntando a una pieza: mejorarla al siguiente nivel: paja → madera → piedra → metal.
-- Cada nivel se paga con un material: Paja = Palos, Madera = Troncos, Piedra = Piedras, Metal = Mineral.
-- Piso y pared (base 8): 8 palos / 7 troncos / 10 piedras / 6 mineral. Puerta y empalizada (base 6), techo (base 8). Fogata (2 troncos + 3 piedras) y cofre (5 troncos) no se mejoran.
-- Aguante: paja ×0.5, madera ×1, piedra ×2.5, metal ×4. Hacha o pico rompen la pieza y devuelven la mitad de su costo.
-- E: abrir/cerrar puertas y usar el cofre (guarda todo o saca todo).
-
-## Recursos
-- Palos: arbustos (1 golpe), árboles finos (2 golpes) y también los árboles normales.
-- Troncos: árboles normales. Piedras: rocas. Mineral: las rocas rojizas (pico).
-
-## Árboles realistas (pack de modelos)
-
-- `scripts/pack_trees.gd` carga 5 árboles de `assets/trees/` (abeto, abeto Douglas, pino silvestre, roble y abedul) y los usa en lugar de los pinos y robles hechos por código. El árbol seco y los finos (palos) siguen siendo los de siempre.
-- Si faltan los `.glb` de `assets/trees/`, el juego usa los árboles por código y todo funciona igual.
-- Cada árbol se dibuja con varios niveles de detalle (cerca / medio / lejos / billboard) en celdas de 128 m (`VEG_CELL` en `main.gd`); las distancias están en `_build_tree_lods`.
-- `harvestable.gd` mueve y oculta la instancia en todos los niveles al talar (`lod_refs`).
-- Los materiales del pack se corrigen al cargar: sin colores de vértice (teñían los troncos de azul), sin brillo, follaje con recorte de transparencia y aclarado (`TINT_*`).
-
-## Terreno con detalle (shader)
-
-- El suelo ya no es facetado: `main.gd` arma cada chunk con vértices compartidos, normales suaves y, por vértice, el color de la región (`REGION_COL_STEP`) y los pesos de cada capa (`_terrain_weights`: camino, arena, roca, nieve).
-- `shaders/terrain.gdshader` mezcla las capas con texturas de detalle (pasto con manchas y zonas secas, tierra con piedritas, arena con ondas, roca proyectada desde tres ejes, nieve) y agrega relieve fino. Las dos texturas de ruido las genera `scripts/terrain_material.gd`, sin archivos de imagen.
-- Para ajustar el look: los colores de cada capa están al principio de `fragment()` en el shader y la fuerza del relieve en `bump_grass` / `bump_rock`.
-- La colisión y `height_at` no cambian: la malla usa la misma diagonal que antes.
+## Construcción — estilo Rust
+Dos herramientas: el **plano** (tecla 3) construye y el **martillo** (tecla 4) solo mejora.
+- **Plano**: clic derecho *mantenido* abre el menú circular; mové el mouse hacia la pieza y soltá para elegirla (Esc cancela). R gira la pieza. Clic izquierdo la coloca, siempre de **paja** (100 de vida) y se paga al instante. El fantasma se ve verde si se puede y rojo si no, y el texto de abajo dice por qué.
+- **Martillo**: clic izquierdo sobre una pieza la sube al siguiente nivel: paja → madera → piedra → metal.
+- Reglas: nada se puede construir en el agua (ríos, lagos, fosos, mar y orillas). La **pared y la puerta** necesitan un cimiento al lado. El **techo** necesita cimiento debajo y una pared que lo sostenga (o un techo vecino conectado a una). La empalizada, la fogata y el cofre van sobre suelo firme.
+- Si se destruye un cimiento o una pared, lo que dependía de eso **se derrumba** y suelta la mitad de sus materiales.
+- Cada nivel se paga con un material: Paja = Palos, Madera = Troncos, Piedra = Piedras, Metal = Hierro.
+- Cimiento y pared (base 8): 8 palos / 7 troncos / 10 piedras / 6 hierro. Puerta y empalizada (base 6), techo (base 8). Fogata (2 troncos + 3 piedras) y cofre (5 troncos) no se mejoran.
+- Vida: paja 100, madera 250, piedra 600, metal 1000. Hacha o pico rompen la pieza y devuelven la mitad de su costo.
 
 ## Casas de troncos y paja
 

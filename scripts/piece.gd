@@ -1,6 +1,6 @@
 extends Node3D
-## Una pieza construida por un jugador, como en Rust: se coloca de paja y con el martillo
-## (clic derecho) se mejora a madera, piedra y metal. Con el hacha o el pico se destruye.
+## Una pieza construida por un jugador, como en Rust: el plano la coloca de paja (100 de vida) y el martillo
+## (clic izquierdo) la mejora a madera, piedra y metal. Con el hacha o el pico se destruye.
 
 const Catalog := preload("res://scripts/build_catalog.gd")
 const PickupScript := preload("res://scripts/pickup.gd")
@@ -68,11 +68,13 @@ func get_prompt(tool_id: String = "axe") -> String:
 		pname += " de " + tier_name().to_lower()
 	var lines := PackedStringArray()
 	if tool_id == "hammer":
+		# El martillo solo mejora.
 		if can_upgrade():
-			lines.append("@Clic derecho: mejorar %s a %s (%s)" % [
-				pname, Catalog.TIERS[tier + 1].to_lower(), Catalog.cost_text(upgrade_cost())])
+			lines.append("Mejorar %s a %s (%s)" % [pname, Catalog.TIERS[tier + 1].to_lower(), Catalog.cost_text(upgrade_cost())])
 		elif Catalog.is_tiered(id):
 			lines.append("@%s (nivel máximo)" % pname)
+		else:
+			lines.append("@%s no se mejora" % pname)
 	elif tool_id == "axe" or tool_id == "pickaxe":
 		lines.append("Destruir %s (%d%%)" % [pname, int(100.0 * hp / Catalog.max_hp(id, tier))])
 	if id == "door":
@@ -100,6 +102,11 @@ func take_hit(_from_pos: Vector3, tool_id: String = "axe") -> void:
 		_break()
 	else:
 		_shake()
+
+
+## La pieza se cae porque se quedó sin soporte (cimiento o pared): suelta la mitad de los materiales.
+func collapse() -> void:
+	_break()
 
 
 ## Mejora la pieza al siguiente nivel pagando con la mochila. Devuelve "" si salió bien,
