@@ -25,6 +25,7 @@ var home := Vector3.ZERO                # el caballo suelto se queda cerca de ac
 var roam_radius := 18.0
 
 var rider = null                        # el jugador que lo monta (null = suelto)
+var hitch = null                        # carreta a la que está enganchado (null = libre)
 var stamina := 1.0
 
 var _visual: Node3D
@@ -82,6 +83,8 @@ func _add_shape(shape: Shape3D, pos: Vector3) -> void:
 
 ## Texto que sale al apuntarlo ("@" = se muestra tal cual, sin "Clic izquierdo:").
 func get_prompt(_tool_id: String) -> String:
+	if hitch != null:
+		return "@[E] Desenganchar caballo"
 	if rider != null:
 		return ""
 	return "@[E] Montar caballo " + HorseFactory.coat_name(coat)
@@ -89,6 +92,9 @@ func get_prompt(_tool_id: String) -> String:
 
 ## Lo llama el jugador al apretar E mirándolo.
 func interact(player) -> void:
+	if hitch != null:
+		hitch.unhitch()
+		return
 	if rider == null and player.has_method("mount_horse"):
 		player.mount_horse(self)
 
@@ -115,6 +121,8 @@ func get_dismount_position() -> Vector3:
 # ------------------------------------------------------------------ física
 
 func _physics_process(delta: float) -> void:
+	if hitch != null:
+		return                                       # lo mueve la carreta (ver cart.gd)
 	_time += delta
 	var facing := -global_transform.basis.z
 	facing.y = 0.0
@@ -243,8 +251,11 @@ func _enter_idle() -> void:
 
 ## Aviso en pantalla (usa el mismo canal que los mensajes de construcción).
 func _say(text: String) -> void:
-	if rider != null and rider.builder != null:
-		rider.builder.notice.emit(text)
+	var who = rider
+	if who == null and hitch != null:
+		who = hitch.driver
+	if who != null and who.builder != null:
+		who.builder.notice.emit(text)
 
 
 # --------------------------------------------------------------- animación
@@ -300,3 +311,68 @@ func _animate(delta: float) -> void:
 	var tail: Node3D = _p["tail"]
 	tail.rotation.x = (-0.25 if _gallop else 0.0) + sin(_time * 1.7) * 0.06
 	tail.rotation.z = sin(_time * 1.1 + 1.0) * 0.12
+
+
+# ---------------------------------------------------------------- carreta
+
+func coat_label() -> String:
+	return HorseFactory.coat_name(coat)
+
+
+func is_tired() -> bool:
+	return _tired
+
+
+## La carreta lo engancha: deja de caminar solo, no choca con nada y sigue a la carreta.
+func set_hitched(cart) -> void:
+	hitch = cart
+	rider = null
+	collision_mask = 0
+	velocity = Vector3.ZERO
+	_state = "idle"
+	_graze = false
+	_gallop = false
+
+
+## Lo sueltan: vuelve a ser un caballo suelto y se queda por donde está.
+func clear_hitched() -> void:
+	hitch = null
+	collision_mask = 1 | 32
+	velocity = Vector3.ZERO
+	_speed = 0.0
+	_gallop = false
+	home = global_position
+	_state = "idle"
+	_timer = 6.0
+
+
+## Lo llama la carreta en cada cuadro: se pone en su lugar y camina, trota o galopa a su ritmo.
+func follow_cart(delta: float, cart) -> void:
+	_time += delta
+	var a: Vector3 = cart.get_horse_anchor()
+	global_position = Vector3(a.x, _ground_height(a), a.z)
+	rotation.y = cart.rotation.y + cart.steer_visual * 0.3      # se inclina un poco hacia la curva
+	_speed = cart.forward_speed
+	_gallop = cart.gallop
+	_slope = cart.slope
+
+	# Resistencia: tirar al galope también lo cansa.
+	if _gallop and absf(_speed) > 6.0:
+		stamina = maxf(stamina - STAMINA_DRAIN * delta, 0.0)
+		if stamina <= 0.0 and not _tired:
+			_tired = true
+			_say("El caballo está agotado")
+	else:
+		stamina = minf(stamina + STAMINA_RECOVER * delta, 1.0)
+		if _tired and stamina > 0.35:
+			_tired = false
+	_animate(delta)
+
+
+## Altura del suelo debajo de un punto (un rayo hacia abajo que arranca apenas arriba del punto).
+func _ground_height(p: Vector3) -> float:
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3(0.0, 0.8, 0.0), p + Vector3(0.0, -4.0, 0.0), 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return p.y
+	return hit["position"].y
