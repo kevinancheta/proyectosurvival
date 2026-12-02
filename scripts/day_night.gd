@@ -48,7 +48,11 @@ func _ready() -> void:
 
 	_sun = DirectionalLight3D.new()
 	_sun.shadow_enabled = true
-	_sun.directional_shadow_max_distance = 150.0
+	# 2 divisiones en vez de las 4 por defecto: cada división vuelve a dibujar los objetos cercanos, así que
+	# esto baja los triángulos entre 29% y 36% con sombras apenas más suaves (ver informe de rendimiento).
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	_sun.directional_shadow_split_1 = 0.2
+	_sun.directional_shadow_max_distance = 110.0
 	add_child(_sun)
 
 	_moon = DirectionalLight3D.new()

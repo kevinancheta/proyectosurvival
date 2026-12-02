@@ -941,6 +941,12 @@ func _spawn_player() -> void:
 
 	add_child(_player)
 
-	# Equipo de prueba para las casas.
+	# Equipo de prueba para las casas y para construir.
 	_player.inventory.add("Moneda", 120)
 	_player.inventory.add("Ganzúa", 3)
+	_player.inventory.add("Palo", 250)
+	_player.inventory.add("Tronco", 250)
+	# Puertas y ventanas de prueba (todavía no se pueden craftear): una de cada nivel, para los marcos.
+	for leaf in ["Puerta de paja", "Puerta de madera", "Puerta de piedra", "Puerta de metal",
+			"Ventana de paja", "Ventana de madera", "Ventana de piedra", "Ventana de metal"]:
+		_player.inventory.add(leaf, 1)

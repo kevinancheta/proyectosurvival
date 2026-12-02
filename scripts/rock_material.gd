@@ -64,13 +64,13 @@ static var _chunk: ArrayMesh
 ## Malla compartida de los trozos sueltos (se arma una sola vez).
 static func chunk_mesh() -> ArrayMesh:
 	if _chunk == null:
-		_chunk = make_mesh(3)
+		_chunk = make_mesh(3, 1)
 	return _chunk
 
 
-## Malla de roca: un icosaedro subdividido y deformado con ruido, de caras planas (como el resto del mundo, de
+## Malla de roca: un icosaedro subdividido (1 vez = 80 caras, 2 = 320) y deformado con ruido, de caras planas (como el resto del mundo, de
 ## pocos polígonos), más chata y con la base aplanada para que se apoye en el suelo. Radio medio 1.
-static func make_mesh(seed_value: int = 11) -> ArrayMesh:
+static func make_mesh(seed_value: int = 11, subdivisions: int = 2) -> ArrayMesh:
 	var t := (1.0 + sqrt(5.0)) / 2.0
 	var verts: Array[Vector3] = [
 		Vector3(-1, t, 0), Vector3(1, t, 0), Vector3(-1, -t, 0), Vector3(1, -t, 0),
@@ -85,7 +85,7 @@ static func make_mesh(seed_value: int = 11) -> ArrayMesh:
 		[3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
 		[4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
 	]
-	for _step in 2:
+	for _step in subdivisions:
 		var cache := {}
 		var next: Array = []
 		for f in faces:

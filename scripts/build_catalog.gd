@@ -1,17 +1,37 @@
 extends RefCounted
 ## Las piezas que se pueden construir, como en Rust: se colocan con el PLANO siempre de PAJA (100 de vida) y
 ## después se mejoran con el MARTILLO a madera, piedra o metal. Cada nivel cuesta un material distinto.
-## Medidas: la grilla es de 3 m. Un muro mide 3 m de largo y 2.6 m de alto sobre el piso.
+## Medidas: la grilla es de 3 m. Un muro mide 3 m de largo y 3.2 m de alto sobre el piso.
+## Las puertas y las ventanas NO vienen con la pared: la pared trae solo el marco (el hueco con su borde de madera) y la
+## puerta o ventana es un objeto aparte (se va a craftear) que se coloca en el marco, se abre, se quita y se cambia por una mejor.
 
 const MeshBuilder := preload("res://scripts/mesh_builder.gd")
 const MedievalFactory := preload("res://scripts/medieval_factory.gd")
 
 const CELL := 3.0
-const WALL_H := 2.6
-const WINDOW_HALF_W := 0.6      # medio ancho del hueco de la ventana
-const WINDOW_SILL := 1.0        # altura del borde de abajo del hueco
-const WINDOW_TOP := 1.95        # altura del borde de arriba
-const STAIR_W := 2.7            # ancho de la escalera
+const WALL_H := 3.2
+const DOOR_HALF_W := 0.7        # medio ancho del hueco de la puerta (1,4 m: se pasa sin chocar)
+const DOOR_TOP := 2.5           # altura del hueco de la puerta
+const WINDOW_HALF_W := 0.7      # medio ancho del hueco de la ventana
+const WINDOW_SILL := 1.1        # altura del borde de abajo del hueco
+const WINDOW_TOP := 2.4         # altura del borde de arriba
+
+# Escalera en L dentro de una casilla: sube hacia +X pegada al costado -Z, gira en la esquina (descansillo) y sube hacia
+# +Z pegada al costado +X. Los últimos 0.45 m quedan como descanso al ras del entrepiso (que tiene el hueco de la escalera).
+const STAIR_W := 1.05           # ancho de la escalera
+const STAIR_END := 0.45         # descanso al ras del entrepiso, al final del segundo tramo (cabe el jugador pegado a la pared)
+const STAIR_RUN1 := CELL - STAIR_W                       # largo del primer tramo
+const STAIR_RUN2 := CELL - STAIR_W - STAIR_END           # largo del segundo tramo
+const STAIR_RISE1 := WALL_H * STAIR_RUN1 / (STAIR_RUN1 + STAIR_RUN2)   # lo que sube el primero (misma inclinación en los dos)
+const STAIR_RISE2 := WALL_H - STAIR_RISE1
+const STAIR_Z := -(CELL * 0.5 - STAIR_W * 0.5)           # centro del primer tramo a lo ancho
+const STAIR_X2 := CELL * 0.5 - STAIR_W * 0.5             # centro del segundo tramo a lo ancho
+
+# Puertas y ventanas que se colocan en los marcos (una por nivel). Todavía no se craftean: por ahora se consiguen de prueba.
+const LEAF_ITEMS := {
+	"door": ["Puerta de paja", "Puerta de madera", "Puerta de piedra", "Puerta de metal"],
+	"window": ["Ventana de paja", "Ventana de madera", "Ventana de piedra", "Ventana de metal"],
+}
 
 const TIERS := ["Paja", "Madera", "Piedra", "Metal"]
 const TIER_ITEM := ["Palo", "Tronco", "Piedra", "Hierro"]   # con qué se paga cada nivel
@@ -41,14 +61,23 @@ const ORDER := ["floor", "wall", "window", "door", "stairs", "deck", "roof", "pa
 const PIECES := {
 	"floor":    {"name": "Cimiento",          "short": "Cimiento",  "units": 8,  "snap": "cell", "needs": "Suelo firme, fuera del agua"},
 	"wall":     {"name": "Pared",             "short": "Pared",     "units": 8,  "snap": "edge", "needs": "Borde de un cimiento o entrepiso"},
-	"window":   {"name": "Pared con ventana", "short": "Ventana",   "units": 7,  "snap": "edge", "needs": "Borde de un cimiento o entrepiso"},
-	"door":     {"name": "Pared con puerta",  "short": "Puerta",    "units": 6,  "snap": "edge", "needs": "Borde de un cimiento o entrepiso"},
-	"stairs":   {"name": "Escalera",          "short": "Escalera",  "units": 10, "snap": "cell", "needs": "Cimiento libre, junto a un entrepiso"},
+	"window":   {"name": "Pared con marco de ventana",  "short": "M. ventana", "units": 7,  "snap": "edge", "needs": "Borde de un cimiento o entrepiso"},
+	"door":     {"name": "Pared con marco de puerta",   "short": "M. puerta",  "units": 6,  "snap": "edge", "needs": "Borde de un cimiento o entrepiso"},
+	"stairs":   {"name": "Escalera en L",     "short": "Escalera",  "units": 10, "snap": "cell", "needs": "Sobre un cimiento (ocupa un costado)"},
 	"deck":     {"name": "Entrepiso",         "short": "Entrepiso", "units": 8,  "snap": "cell", "needs": "Cimiento con paredes abajo"},
 	"roof":     {"name": "Techo",             "short": "Techo",     "units": 8,  "snap": "cell", "needs": "Pared al lado (sobre cimiento o entrepiso)"},
 	"palisade": {"name": "Empalizada",        "short": "Empalizada", "units": 6, "snap": "edge", "needs": "Suelo firme, fuera del agua"},
 	"campfire": {"name": "Fogata",            "short": "Fogata",    "cost": {"Tronco": 2, "Piedra": 3}, "hp": 20.0, "snap": "free", "needs": "Suelo firme, fuera del agua"},
 }
+
+
+## Nombre del objeto que se coloca en un marco ("Puerta de madera"). id: "door" o "window".
+static func leaf_item(id: String, tier: int) -> String:
+	return LEAF_ITEMS[id][tier]
+
+
+static func has_leaf_slot(id: String) -> bool:
+	return LEAF_ITEMS.has(id)
 
 
 static func is_tiered(id: String) -> bool:
@@ -76,10 +105,11 @@ static func cost_text(c: Dictionary) -> String:
 
 
 ## Devuelve el modelo terminado. Siempre trae un nodo "Body" con las colisiones.
-static func make_model(id: String, tier: int = 0) -> Node3D:
+## variant: "hole" = entrepiso con el hueco de la escalera.
+static func make_model(id: String, tier: int = 0, variant: String = "") -> Node3D:
 	match id:
 		"floor": return _floor(tier)
-		"deck": return _floor(tier, 0.3)
+		"deck": return _deck(tier, variant == "hole")
 		"wall": return _wall("wall", tier)
 		"door": return _wall("door", tier)
 		"window": return _wall("window", tier)
@@ -174,29 +204,35 @@ static func _floor(tier: int, thick: float = 0.5) -> Node3D:
 
 
 static func _wall(kind: String, tier: int) -> Node3D:
-	var with_door := kind == "door"
-	var b := MeshBuilder.new(20 + tier + (4 if with_door else 0) + (8 if kind == "window" else 0))
+	var b := MeshBuilder.new(20 + tier + (4 if kind == "door" else 0) + (8 if kind == "window" else 0))
 	var top := WALL_H
-	if with_door:
-		_surface(b, tier, -CELL * 0.5, -0.6, -0.6, top, 1)
-		_surface(b, tier, 0.6, CELL * 0.5, -0.6, top, 2)
-		_surface(b, tier, -0.6, 0.6, 2.05, top, 3)
-		b.add_box_collider(Transform3D(Basis.IDENTITY, Vector3(-1.05, 0.7, 0.0)), Vector3(0.9, 2.6, 0.34))
-		b.add_box_collider(Transform3D(Basis.IDENTITY, Vector3(1.05, 0.7, 0.0)), Vector3(0.9, 2.6, 0.34))
-		b.add_box_collider(Transform3D(Basis.IDENTITY, Vector3(0.0, 2.3, 0.0)), Vector3(1.2, 0.8, 0.34))
+	var side_cy := (top - 0.8) * 0.5          # los colisionadores de las partes macizas van de -0.8 a la altura de la pared
+	var side_h := top + 0.8
+	if kind == "door":
+		# Marco de puerta: el hueco hasta el piso, con su borde de madera. La puerta se coloca después.
+		_surface(b, tier, -CELL * 0.5, -DOOR_HALF_W, -0.6, top, 1)
+		_surface(b, tier, DOOR_HALF_W, CELL * 0.5, -0.6, top, 2)
+		_surface(b, tier, -DOOR_HALF_W, DOOR_HALF_W, DOOR_TOP, top, 3)
+		var side_w := CELL * 0.5 - DOOR_HALF_W
+		var side_x := DOOR_HALF_W + side_w * 0.5
+		b.add_box_collider(Transform3D(Basis.IDENTITY, Vector3(-side_x, side_cy, 0.0)), Vector3(side_w, side_h, 0.34))
+		b.add_box_collider(Transform3D(Basis.IDENTITY, Vector3(side_x, side_cy, 0.0)), Vector3(side_w, side_h, 0.34))
+		b.add_box_collider(Transform3D(Basis.IDENTITY, Vector3(0.0, (DOOR_TOP + top) * 0.5, 0.0)), Vector3(DOOR_HALF_W * 2.0, top - DOOR_TOP, 0.34))
+		for sx in [-DOOR_HALF_W, DOOR_HALF_W]:
+			b.box(Transform3D(Basis.IDENTITY, Vector3(sx, DOOR_TOP * 0.5, 0.0)), Vector3(0.1, DOOR_TOP + 0.1, 0.3), PLANK, false)
+		b.box(Transform3D(Basis.IDENTITY, Vector3(0.0, DOOR_TOP, 0.0)), Vector3(DOOR_HALF_W * 2.0 + 0.1, 0.1, 0.3), PLANK, false)
 	elif kind == "window":
-		# Pared con un hueco de ventana (abierto: el vidrio o los postigos se van a craftear después).
+		# Marco de ventana: el hueco con su borde de madera. La ventana se coloca después.
 		_surface(b, tier, -CELL * 0.5, -WINDOW_HALF_W, -0.6, top, 1)
 		_surface(b, tier, WINDOW_HALF_W, CELL * 0.5, -0.6, top, 2)
 		_surface(b, tier, -WINDOW_HALF_W, WINDOW_HALF_W, -0.6, WINDOW_SILL, 3)
 		_surface(b, tier, -WINDOW_HALF_W, WINDOW_HALF_W, WINDOW_TOP, top, 4)
 		var side_w := CELL * 0.5 - WINDOW_HALF_W
 		var side_x := WINDOW_HALF_W + side_w * 0.5
-		b.add_box_collider(Transform3D(Basis.IDENTITY, Vector3(-side_x, 0.9, 0.0)), Vector3(side_w, 3.4, 0.34))
-		b.add_box_collider(Transform3D(Basis.IDENTITY, Vector3(side_x, 0.9, 0.0)), Vector3(side_w, 3.4, 0.34))
+		b.add_box_collider(Transform3D(Basis.IDENTITY, Vector3(-side_x, side_cy, 0.0)), Vector3(side_w, side_h, 0.34))
+		b.add_box_collider(Transform3D(Basis.IDENTITY, Vector3(side_x, side_cy, 0.0)), Vector3(side_w, side_h, 0.34))
 		b.add_box_collider(Transform3D(Basis.IDENTITY, Vector3(0.0, (WINDOW_SILL - 0.6) * 0.5, 0.0)), Vector3(WINDOW_HALF_W * 2.0, WINDOW_SILL + 0.6, 0.34))
 		b.add_box_collider(Transform3D(Basis.IDENTITY, Vector3(0.0, (WINDOW_TOP + top) * 0.5, 0.0)), Vector3(WINDOW_HALF_W * 2.0, top - WINDOW_TOP, 0.34))
-		# Marco de madera alrededor del hueco.
 		var fh := WINDOW_TOP - WINDOW_SILL
 		for sx in [-WINDOW_HALF_W, WINDOW_HALF_W]:
 			b.box(Transform3D(Basis.IDENTITY, Vector3(sx, (WINDOW_SILL + WINDOW_TOP) * 0.5, 0.0)), Vector3(0.1, fh + 0.1, 0.3), PLANK, false)
@@ -204,51 +240,117 @@ static func _wall(kind: String, tier: int) -> Node3D:
 			b.box(Transform3D(Basis.IDENTITY, Vector3(0.0, sy, 0.0)), Vector3(WINDOW_HALF_W * 2.0 + 0.1, 0.1, 0.3), PLANK, false)
 	else:
 		_surface(b, tier, -CELL * 0.5, CELL * 0.5, -0.6, top)
-		b.add_box_collider(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.9, 0.0)), Vector3(CELL, 3.4, 0.34))
-	var model := b.build("Door" if with_door else ("Window" if kind == "window" else "Wall"))
-	if kind == "window":
-		# Punto donde se va a colgar la ventana que se craftee más adelante.
+		b.add_box_collider(Transform3D(Basis.IDENTITY, Vector3(0.0, side_cy, 0.0)), Vector3(CELL, side_h, 0.34))
+	var model := b.build("Door" if kind == "door" else ("Window" if kind == "window" else "Wall"))
+	if kind == "door" or kind == "window":
+		# Donde se engancha la hoja (la bisagra, a la izquierda del hueco) de la puerta o ventana que se coloque.
 		var slot := Node3D.new()
-		slot.name = "WindowSlot"
-		slot.position = Vector3(0.0, (WINDOW_SILL + WINDOW_TOP) * 0.5, 0.0)
+		slot.name = "LeafSlot"
+		slot.position = Vector3(-(DOOR_HALF_W if kind == "door" else WINDOW_HALF_W), 0.0 if kind == "door" else WINDOW_SILL, 0.0)
 		model.add_child(slot)
-	if with_door:
-		# La hoja gira sobre una bisagra a la izquierda del hueco.
-		var leaf_cols := [STRAW_B, PLANK, LOG_DARK, METAL]
-		var pivot := Node3D.new()
-		pivot.name = "DoorPivot"
-		pivot.position = Vector3(-0.58, 0.0, 0.0)
-		var lb := MeshBuilder.new(14 + tier)
-		lb.box(Transform3D(Basis.IDENTITY, Vector3(0.58, 1.0, 0.0)), Vector3(1.14, 2.0, 0.1), leaf_cols[tier])
-		var band := METAL_LIGHT if tier >= 2 else LOG_DARK
-		lb.box(Transform3D(Basis.IDENTITY, Vector3(0.58, 0.55, 0.0)), Vector3(1.14, 0.1, 0.14), band, false)
-		lb.box(Transform3D(Basis.IDENTITY, Vector3(0.58, 1.55, 0.0)), Vector3(1.14, 0.1, 0.14), band, false)
-		lb.box(Transform3D(Basis.IDENTITY, Vector3(1.0, 1.0, 0.07)), Vector3(0.08, 0.16, 0.06), MedievalFactory.GOLD, false)
-		pivot.add_child(lb.build("Leaf"))
-		model.add_child(pivot)
 	return model
 
 
-## Escalera: sube WALL_H (un piso) a lo largo de la casilla, hacia +X del modelo. Los escalones se ven de a uno,
-## pero se camina por una rampa lisa (la colisión) para no trabarse.
+## La puerta o ventana que se coloca en un marco, de ese nivel. Su origen es la bisagra: al abrirse gira sobre ese punto.
+## id: "door" o "window".
+static func make_leaf(id: String, tier: int) -> Node3D:
+	var door := id == "door"
+	var half := DOOR_HALF_W if door else WINDOW_HALF_W
+	var w := half * 2.0 - 0.04
+	var h := (DOOR_TOP if door else WINDOW_TOP - WINDOW_SILL) - 0.04
+	var cols := [STRAW_B, PLANK, STONE_B, METAL]
+	var bars := [ROPE, LOG_DARK, Color(0.30, 0.30, 0.30), METAL_LIGHT]
+	var b := MeshBuilder.new(60 + tier + (4 if door else 0))
+	b.box(Transform3D(Basis.IDENTITY, Vector3(w * 0.5 + 0.02, h * 0.5, 0.0)), Vector3(w, h, 0.09), cols[tier])
+	for f in [0.25, 0.75]:
+		b.box(Transform3D(Basis.IDENTITY, Vector3(w * 0.5 + 0.02, h * f, 0.0)), Vector3(w, 0.09, 0.13), bars[tier], false)
+	if not door:
+		b.box(Transform3D(Basis.IDENTITY, Vector3(w * 0.5 + 0.02, h * 0.5, 0.0)), Vector3(0.09, h, 0.13), bars[tier], false)
+	else:
+		b.box(Transform3D(Basis.IDENTITY, Vector3(w - 0.12, h * 0.48, 0.07)), Vector3(0.08, 0.16, 0.06), MedievalFactory.GOLD, false)
+	var leaf := b.build("Leaf")
+	return leaf
+
+
+## Entrepiso. Con hueco: deja libre el espacio de la escalera en L y conserva el descanso al ras al final del segundo tramo,
+## para pasar de la escalera al piso de arriba caminando.
+static func _deck(tier: int, hole: bool) -> Node3D:
+	if not hole:
+		return _floor(tier, 0.3)
+	var b := MeshBuilder.new(16 + tier)
+	var cols := [STRAW_B, PLANK, STONE_B, METAL]
+	var lines := [STRAW_A, LOG_DARK, Color(0.30, 0.30, 0.30), METAL_LIGHT]
+	var thick := 0.3
+	var split := CELL * 0.5 - STAIR_W                    # donde empieza el segundo tramo (a lo ancho de X)
+	var zs := -CELL * 0.5 + STAIR_W                       # donde termina el primer tramo (a lo ancho de Z)
+	var big_w := split + CELL * 0.5                       # la parte grande del piso de arriba: x desde el borde hasta `split`
+	var big_d := CELL * 0.5 - zs
+	b.box(Transform3D(Basis.IDENTITY, Vector3(-CELL * 0.5 + big_w * 0.5, -thick * 0.5, zs + big_d * 0.5)), Vector3(big_w, thick, big_d), cols[tier])
+	b.box(Transform3D(Basis.IDENTITY, Vector3(STAIR_X2, -thick * 0.5, CELL * 0.5 - STAIR_END * 0.5)), Vector3(STAIR_W, thick, STAIR_END), cols[tier])
+	for i in 3:
+		var x := -CELL * 0.5 + 0.3 + i * 0.6
+		b.box(Transform3D(Basis.IDENTITY, Vector3(x, 0.005, zs + big_d * 0.5)), Vector3(0.04, 0.02, big_d), lines[tier], false)
+	return b.build("DeckHole")
+
+
+## Escalera en L dentro de una casilla, con escalones abiertos: tablas sueltas con aire entre una y otra y dos largueros
+## inclinados por tramo, como una escalera de madera de verdad. Se camina por rampas lisas (las colisiones) para no
+## trabarse; las tablas quedan a la altura de esa rampa (los pies se hunden un poco en cada una, nunca flotan).
 static func _stairs(tier: int) -> Node3D:
 	var b := MeshBuilder.new(50 + tier)
 	var cols := [STRAW_B, PLANK, STONE_B, METAL]
-	var steps := 13
-	var rise := WALL_H / steps
-	var run := CELL / steps
-	for i in steps:
-		var h := (i + 1) * rise
-		var x := -CELL * 0.5 + (i + 0.5) * run
-		b.box(Transform3D(Basis.IDENTITY, Vector3(x, h * 0.5, 0.0)), Vector3(run, h, STAIR_W),
-			cols[tier] if i % 2 == 0 else cols[tier].darkened(0.12), false)
-	for sz in [-STAIR_W * 0.5, STAIR_W * 0.5]:
-		b.box(Transform3D(Basis.IDENTITY, Vector3(0.0, WALL_H * 0.25, sz)), Vector3(CELL, WALL_H * 0.5 + 0.1, 0.12), LOG_DARK, false)
-	var ang := atan2(WALL_H, CELL)
-	var slope := sqrt(CELL * CELL + WALL_H * WALL_H)
-	var n := Vector2(-sin(ang), cos(ang))
-	var center := Vector2(0.0, WALL_H * 0.5) - n * 0.2
-	b.add_box_collider(Transform3D(Basis(Vector3.BACK, ang), Vector3(center.x, center.y, 0.0)), Vector3(slope, 0.4, STAIR_W))
+	var n1 := 9
+	var n2 := 7
+	var side: Color = cols[tier].darkened(0.2)    # largueros y patas: la misma madera, un poco más oscura
+	var plank := 0.06                       # grosor de una tabla
+	var gap := 0.6                          # cuánto del paso ocupa la tabla (el resto es aire)
+	var z0 := -CELL * 0.5 + STAIR_W         # donde empieza el segundo tramo (a lo largo de Z)
+	var a1 := atan2(STAIR_RISE1, STAIR_RUN1)
+	var a2 := atan2(STAIR_RISE2, STAIR_RUN2)
+	var s1 := sqrt(STAIR_RUN1 * STAIR_RUN1 + STAIR_RISE1 * STAIR_RISE1)
+	var s2 := sqrt(STAIR_RUN2 * STAIR_RUN2 + STAIR_RISE2 * STAIR_RISE2)
+
+	# Primer tramo (hacia +X, pegado al costado -Z): tablas y dos largueros.
+	for i in n1:
+		var run := STAIR_RUN1 / n1
+		var h := (i + 0.5) / n1 * STAIR_RISE1
+		b.box(Transform3D(Basis.IDENTITY, Vector3(-CELL * 0.5 + (i + 0.5) * run, h - plank * 0.5, STAIR_Z)),
+			Vector3(run * gap, plank, STAIR_W - 0.1), cols[tier], false)
+	var mid1 := Vector2(-CELL * 0.5 + STAIR_RUN1 * 0.5, STAIR_RISE1 * 0.5) - Vector2(-sin(a1), cos(a1)) * 0.11
+	for sz in [-1.0, 1.0]:
+		b.box(Transform3D(Basis(Vector3.BACK, a1), Vector3(mid1.x, mid1.y, STAIR_Z + sz * (STAIR_W * 0.5 - 0.035))),
+			Vector3(s1 + 0.08, 0.2, 0.06), side, false)
+
+	# Descansillo de la esquina: una losa fina con su borde y cuatro patas hasta el piso.
+	var lx := STAIR_X2
+	b.box(Transform3D(Basis.IDENTITY, Vector3(lx, STAIR_RISE1 - 0.05, STAIR_Z)), Vector3(STAIR_W, 0.1, STAIR_W), cols[tier], false)
+	for dx in [-1.0, 1.0]:
+		b.box(Transform3D(Basis.IDENTITY, Vector3(lx + dx * (STAIR_W * 0.5 - 0.035), STAIR_RISE1 - 0.19, STAIR_Z)),
+			Vector3(0.07, 0.18, STAIR_W), side, false)
+	for dz in [-1.0, 1.0]:
+		for dx in [-1.0, 1.0]:
+			b.box(Transform3D(Basis.IDENTITY, Vector3(lx + dx * (STAIR_W * 0.5 - 0.06), (STAIR_RISE1 - 0.1) * 0.5, STAIR_Z + dz * (STAIR_W * 0.5 - 0.06))),
+				Vector3(0.07, STAIR_RISE1 - 0.1, 0.07), side, false)
+
+	# Segundo tramo (hacia +Z, pegado al costado +X): tablas y dos largueros.
+	for i in n2:
+		var run := STAIR_RUN2 / n2
+		var h := STAIR_RISE1 + (i + 0.5) / n2 * STAIR_RISE2
+		b.box(Transform3D(Basis.IDENTITY, Vector3(STAIR_X2, h - plank * 0.5, z0 + (i + 0.5) * run)),
+			Vector3(STAIR_W - 0.1, plank, run * gap), cols[tier], false)
+	var mid2 := Vector2(z0 + STAIR_RUN2 * 0.5, STAIR_RISE1 + STAIR_RISE2 * 0.5) + Vector2(sin(a2), -cos(a2)) * 0.11
+	for sx in [-1.0, 1.0]:
+		b.box(Transform3D(Basis(Vector3.RIGHT, -a2), Vector3(STAIR_X2 + sx * (STAIR_W * 0.5 - 0.035), mid2.y, mid2.x)),
+			Vector3(0.06, 0.2, s2 + 0.08), side, false)
+
+	# Colisiones: dos rampas y el descansillo (no se ven, y no tienen huecos).
+	var m1 := Vector2(-CELL * 0.5 + STAIR_RUN1 * 0.5, STAIR_RISE1 * 0.5) - Vector2(-sin(a1), cos(a1)) * 0.2
+	b.add_box_collider(Transform3D(Basis(Vector3.BACK, a1), Vector3(m1.x, m1.y, STAIR_Z)), Vector3(s1 + 0.02, 0.4, STAIR_W))
+	b.add_box_collider(Transform3D(Basis.IDENTITY, Vector3(STAIR_X2, STAIR_RISE1 - 0.2, STAIR_Z)), Vector3(STAIR_W, 0.4, STAIR_W))
+	var mid_z := z0 + STAIR_RUN2 * 0.5
+	var mid_y := STAIR_RISE1 + STAIR_RISE2 * 0.5
+	var c2 := Vector2(mid_z + 0.2 * sin(a2), mid_y - 0.2 * cos(a2))
+	b.add_box_collider(Transform3D(Basis(Vector3.RIGHT, -a2), Vector3(STAIR_X2, c2.y, c2.x)), Vector3(STAIR_W, 0.4, s2 + 0.02))
 	return b.build("Stairs")
 
 

@@ -34,10 +34,28 @@ const ITEMS := {
 		"desc": "Mirá una puerta ajena y apretá G: mecha de 6 segundos. Daña mucho la puerta y empuja a quien esté cerca. Con E apagás la mecha."},
 	"Azufre": {"icon": "ore_sulfur", "stack": 20, "color": Color(0.72, 0.68, 0.22),
 		"desc": "Mineral de las Baldías."},
+	"Puerta de paja": {"icon": "", "stack": 5, "color": Color(0.66, 0.52, 0.24),
+		"desc": "Se coloca en un marco de puerta (E). Abierta y sin candado se quita o se cambia por una mejor (F)."},
+	"Puerta de madera": {"icon": "", "stack": 5, "color": Color(0.52, 0.38, 0.23),
+		"desc": "Se coloca en un marco de puerta (E). Abierta y sin candado se quita o se cambia por una mejor (F)."},
+	"Puerta de piedra": {"icon": "", "stack": 5, "color": Color(0.46, 0.45, 0.43),
+		"desc": "Se coloca en un marco de puerta (E). Abierta y sin candado se quita o se cambia por una mejor (F)."},
+	"Puerta de metal": {"icon": "", "stack": 5, "color": Color(0.38, 0.41, 0.46),
+		"desc": "Se coloca en un marco de puerta (E). Abierta y sin candado se quita o se cambia por una mejor (F)."},
+	"Ventana de paja": {"icon": "", "stack": 5, "color": Color(0.62, 0.60, 0.38),
+		"desc": "Se coloca en un marco de ventana (E). Abierta y sin candado se quita o se cambia por una mejor (F)."},
+	"Ventana de madera": {"icon": "", "stack": 5, "color": Color(0.42, 0.46, 0.56),
+		"desc": "Se coloca en un marco de ventana (E). Abierta y sin candado se quita o se cambia por una mejor (F)."},
+	"Ventana de piedra": {"icon": "", "stack": 5, "color": Color(0.50, 0.56, 0.64),
+		"desc": "Se coloca en un marco de ventana (E). Abierta y sin candado se quita o se cambia por una mejor (F)."},
+	"Ventana de metal": {"icon": "", "stack": 5, "color": Color(0.40, 0.58, 0.78),
+		"desc": "Se coloca en un marco de ventana (E). Abierta y sin candado se quita o se cambia por una mejor (F)."},
 }
 
 ## Orden en que aparecen en la mochila (los que no estén acá van al final, por nombre).
-const ORDER := ["Palo", "Tronco", "Piedra", "Hierro", "Plata", "Cobre", "Estaño", "Oro", "Carbón", "Azufre", "Moneda", "Ganzúa", "Barril de pólvora"]
+const ORDER := ["Palo", "Tronco", "Piedra", "Hierro", "Plata", "Cobre", "Estaño", "Oro", "Carbón", "Azufre", "Moneda", "Ganzúa", "Barril de pólvora",
+	"Puerta de paja", "Puerta de madera", "Puerta de piedra", "Puerta de metal",
+	"Ventana de paja", "Ventana de madera", "Ventana de piedra", "Ventana de metal"]
 
 const TOOLS := {
 	"axe": {"name": "Hacha", "icon": "axe", "color": Color(0.60, 0.62, 0.66)},

@@ -7,6 +7,7 @@ extends CharacterBody3D
 const HorseFactory := preload("res://scripts/horse_factory.gd")
 const WorldMapScript := preload("res://scripts/world_map.gd")
 
+const ANIMATE_RANGE := 190.0   # más allá de esto el caballo no anima (se deja de dibujar a los 160 m)
 const GRAVITY := 20.0
 const WALK_SPEED := 1.6        # paseo del caballo suelto (m/s)
 const RIDE_SPEED := 6.5        # montado, al paso ligero
@@ -160,7 +161,10 @@ func _physics_process(delta: float) -> void:
 		var ff := -global_transform.basis.z
 		_slope = clampf(atan2(-(n.x * ff.x + n.z * ff.z), n.y), -0.6, 0.6)
 
-	_animate(delta)
+	# Un caballo lejano no se dibuja (ver HorseFactory.VIEW_RANGE): no hace falta moverle las patas.
+	var cam := get_viewport().get_camera_3d()
+	if rider != null or cam == null or cam.global_position.distance_squared_to(global_position) < ANIMATE_RANGE * ANIMATE_RANGE:
+		_animate(delta)
 
 	if rider != null:
 		var saddle: Node3D = _p["saddle"]

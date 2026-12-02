@@ -2,8 +2,9 @@ extends Node
 ## Modo construcción con el PLANO: muestra la pieza fantasma (verde = se puede, rojo = no, con el motivo) pegada
 ## a la grilla, deja elegir la pieza con un menú circular (clic derecho mantenido, como en Rust) y la coloca de paja.
 ## Dos pisos: el cimiento es el piso de abajo; el entrepiso (sobre paredes) es el piso de arriba, y arriba también
-## van paredes, ventanas, puertas y techo. La escalera sube de un cimiento libre a un entrepiso vecino.
-## Reglas: nada en el agua; las paredes piden cimiento (o entrepiso) al lado; el entrepiso y el techo piden una
+## van paredes, ventanas, puertas y techo. La escalera va sobre un solo cimiento y sube al entrepiso de esa misma casilla (que se abre para dejarla pasar).
+## Reglas: nada en el agua; las paredes piden cimiento al lado; las de arriba piden un entrepiso al lado o una pared
+## abajo (pared sobre pared: apuntando a una pared de abajo, la nueva va encima); el entrepiso y el techo piden una
 ## pared que los sostenga. Si se destruye lo que sostenía a otra pieza, esa pieza se derrumba.
 ## Mejorar de nivel (paja, madera, piedra, metal) es cosa del martillo.
 ##
@@ -186,24 +187,48 @@ func try_place() -> bool:
 
 ## Pone una pieza ya hecha (lo usan try_place y las pruebas).
 func place_at(id: String, xf: Transform3D, key: String, tier: int = 0) -> Node3D:
+	var cell := _parse_cell(key)
+	var variant := ""
+	if id == "deck" and not cell.is_empty() and _stairs_at(cell[0], cell[1]) != null:
+		variant = "hole"   # el entrepiso sobre una escalera nace con el hueco
 	var piece := PieceScript.new()
 	piece.name = "Piece_" + id
 	piece.key = key
 	root.add_child(piece)
 	piece.global_transform = xf
-	piece.setup(id, tier)
+	piece.setup(id, tier, variant)
 	if key != "":
 		pieces[key] = piece
 	piece.destroyed.connect(_on_piece_destroyed)
+	if id == "stairs" and not cell.is_empty():
+		var deck = _deck_at(cell[0], cell[1])
+		if deck != null:
+			# Había un entrepiso entero: se abre el hueco y se gira igual que la escalera.
+			deck.global_transform = Transform3D(xf.basis, deck.global_position)
+			deck.set_variant("hole")
 	return piece
 
 
 func _on_piece_destroyed(piece) -> void:
 	if piece.key != "" and pieces.get(piece.key) == piece:
 		pieces.erase(piece.key)
+	if piece.id == "stairs":
+		var cell := _parse_cell(piece.key)
+		if not cell.is_empty():
+			var deck = _deck_at(cell[0], cell[1])
+			if deck != null:
+				deck.set_variant("")   # sin escalera, el entrepiso se cierra
 	if not _collapse_pending:
 		_collapse_pending = true
 		_collapse_unsupported.call_deferred()
+
+
+## [cx, cz] de una clave de casilla ("f:3:4", "d:3:4", "s:3:4", "r:3:4", "r1:3:4"); vacío si no lo es.
+func _parse_cell(key: String) -> Array:
+	var parts := key.split(":")
+	if parts.size() != 3 or not parts[1].is_valid_int() or not parts[2].is_valid_int():
+		return []
+	return [int(parts[1]), int(parts[2])]
 
 
 # ---------------------------------------------------------------- soporte
@@ -245,6 +270,16 @@ func _cell_walls(cx: int, cz: int, level: int) -> int:
 	return n
 
 
+## Lo que sostiene a un entrepiso o techo de ese nivel en la casilla: el cimiento (abajo) o el entrepiso (arriba);
+## arriba, sin entrepiso, alcanza con el cimiento de abajo (paredes apiladas hasta el techo).
+func _slab_base(cx: int, cz: int, level: int):
+	if level == 1:
+		var d = _deck_at(cx, cz)
+		if d != null:
+			return d
+	return _floor_at(cx, cz)
+
+
 ## Un entrepiso o techo se sostiene si su casilla (o la de una pieza vecina conectada del mismo tipo) tiene piso
 ## y una pared de ese nivel. prefix: "d" entrepiso, "r" techo de abajo, "r1" techo de arriba.
 func _slab_supported(prefix: String, level: int, cx: int, cz: int) -> bool:
@@ -253,14 +288,14 @@ func _slab_supported(prefix: String, level: int, cx: int, cz: int) -> bool:
 	var queue: Array[Vector2i] = [start]
 	while not queue.is_empty():
 		var cur: Vector2i = queue.pop_back()
-		if _base_at(cur.x, cur.y, level) != null and _cell_walls(cur.x, cur.y, level) > 0:
+		if _slab_base(cur.x, cur.y, level) != null and _cell_walls(cur.x, cur.y, level) > 0:
 			return true
 		for d in DIRS:
 			var n := cur + d
 			if seen.has(n):
 				continue
 			seen[n] = true
-			if _piece("%s:%d:%d" % [prefix, n.x, n.y]) != null and _base_at(n.x, n.y, level) != null:
+			if _piece("%s:%d:%d" % [prefix, n.x, n.y]) != null and _slab_base(n.x, n.y, level) != null:
 				queue.append(n)
 	return false
 
@@ -290,6 +325,10 @@ func _is_supported(p) -> bool:
 			for s in sides:
 				if _base_at(s.x, s.y, level) != null:
 					return true
+			if level == 1:
+				# Pared sobre pared: se sostiene de la de abajo, aunque no haya entrepiso.
+				var below = _piece("e:" + ":".join(parts.slice(1)))
+				return below != null and below.id != "palisade"
 			return false
 		"deck", "roof", "stairs":
 			if parts.size() != 3 or not parts[1].is_valid_int() or not parts[2].is_valid_int():
@@ -302,7 +341,7 @@ func _is_supported(p) -> bool:
 				"r":
 					return _floor_at(cx, cz) != null and _slab_supported("r", 0, cx, cz)
 				"r1":
-					return _deck_at(cx, cz) != null and _slab_supported("r1", 1, cx, cz)
+					return _floor_at(cx, cz) != null and _slab_supported("r1", 1, cx, cz)
 				"s":
 					return _floor_at(cx, cz) != null
 	return true
@@ -389,11 +428,16 @@ func compute() -> Dictionary:
 	var aim: Vector3 = hit["position"]
 	var normal: Vector3 = hit["normal"]
 	var id := current_id()
+	# Apuntar a la escalera no cuenta como apuntar "arriba": la rampa sube hasta el piso de arriba.
+	var on_stairs := false
+	var body = hit.get("collider")
+	if body != null and body.has_meta("piece") and body.get_meta("piece").id == "stairs":
+		on_stairs = true
 	match Catalog.PIECES[id]["snap"]:
 		"cell":
 			return _compute_cell(id, aim, normal)
 		"edge":
-			return _compute_edge(id, aim)
+			return _compute_edge(id, aim, on_stairs)
 		_:
 			return _compute_free(id, aim)
 
@@ -443,58 +487,45 @@ func _check_floor(cx: int, cz: int, c: Vector3, y: float) -> Dictionary:
 	return _ok(xf, "f:%d:%d" % [cx, cz])
 
 
-## Entrepiso: el piso de arriba, sobre un cimiento que ya tenga paredes.
+## Entrepiso: el piso de arriba, sobre un cimiento que ya tenga paredes. Si la casilla tiene escalera, el entrepiso
+## se abre solo para dejarla pasar.
 func _check_deck(cx: int, cz: int, c: Vector3) -> Dictionary:
 	var f = _floor_at(cx, cz)
 	var y: float = (f.global_position.y if f != null else _corner_heights(c).y) + Catalog.WALL_H
-	var xf := Transform3D(Basis.IDENTITY, Vector3(c.x, y, c.z))
+	var basis := Basis.IDENTITY
+	var st = _stairs_at(cx, cz)
+	if st != null:
+		basis = st.global_transform.basis
+	var xf := Transform3D(basis, Vector3(c.x, y, c.z))
 	if _deck_at(cx, cz) != null:
 		return _fail(xf, "Ya hay un entrepiso acá")
 	if f == null:
 		return _fail(xf, "Necesita un cimiento debajo")
 	if _roof_at(cx, cz) != null:
 		return _fail(xf, "Ahí ya hay un techo")
-	if _stairs_at(cx, cz) != null:
-		return _fail(xf, "Ahí hay una escalera")
 	if not _slab_supported("d", 0, cx, cz):
 		return _fail(xf, "Necesita una pared que lo sostenga")
 	return _ok(xf, "d:%d:%d" % [cx, cz])
 
 
-## Hacia dónde sube la escalera (0..3 = +X, -Z, -X, +Z) y qué casilla vecina queda arriba.
-func _stairs_dir(steps: int) -> Vector2i:
-	var yaw := steps * PI / 2.0
-	return Vector2i(roundi(cos(yaw)), roundi(-sin(yaw)))
-
-
-## Escalera: sobre un cimiento libre, subiendo hacia un entrepiso vecino. Si hay varios entrepisos al lado,
-## R elige hacia cuál (empieza por la dirección actual).
+## Escalera: va sobre UN cimiento, pegada a un costado de la casilla (R la gira). Sube hasta el piso de arriba de
+## esa misma casilla: el entrepiso que se ponga encima se abre solo y deja un descanso al ras al final.
 func _check_stairs(cx: int, cz: int, c: Vector3) -> Dictionary:
 	var f = _floor_at(cx, cz)
 	var y: float = f.global_position.y if f != null else _corner_heights(c).y
-	var steps := rotation_steps
-	for k in 4:
-		var s := (rotation_steps + k) % 4
-		var d := _stairs_dir(s)
-		if _deck_at(cx + d.x, cz + d.y) != null:
-			steps = s
-			break
-	var xf := Transform3D(Basis(Vector3.UP, steps * PI / 2.0), Vector3(c.x, y, c.z))
+	var xf := Transform3D(Basis(Vector3.UP, rotation_steps * PI / 2.0), Vector3(c.x, y, c.z))
 	if _stairs_at(cx, cz) != null:
 		return _fail(xf, "Ya hay una escalera acá")
 	if f == null:
 		return _fail(xf, "Necesita un cimiento debajo")
-	if _deck_at(cx, cz) != null or _roof_at(cx, cz) != null:
-		return _fail(xf, "Esa casilla ya está cubierta")
-	var top := _stairs_dir(steps)
-	if _deck_at(cx + top.x, cz + top.y) == null:
-		return _fail(xf, "Necesita un entrepiso al final de la escalera")
+	if _roof_at(cx, cz) != null:
+		return _fail(xf, "Ahí ya hay un techo")
 	return _ok(xf, "s:%d:%d" % [cx, cz])
 
 
-## Techo: del piso de abajo si la casilla no tiene entrepiso, y del de arriba si lo tiene.
+## Techo: del piso de abajo si la casilla no tiene entrepiso ni paredes de arriba, y del de arriba si las tiene.
 func _check_roof(cx: int, cz: int, c: Vector3) -> Dictionary:
-	var level := 1 if _deck_at(cx, cz) != null else 0
+	var level := 1 if (_deck_at(cx, cz) != null or _cell_walls(cx, cz, 1) > 0) else 0
 	var f = _floor_at(cx, cz)
 	var y: float = (f.global_position.y if f != null else _corner_heights(c).y) + Catalog.WALL_H * (level + 1)
 	var xf := Transform3D(Basis(Vector3.UP, rotation_steps * PI / 2.0), Vector3(c.x, y, c.z))
@@ -502,8 +533,8 @@ func _check_roof(cx: int, cz: int, c: Vector3) -> Dictionary:
 		return _fail(xf, "Ya hay un techo acá")
 	if f == null:
 		return _fail(xf, "Necesita un cimiento debajo")
-	if _stairs_at(cx, cz) != null:
-		return _fail(xf, "Ahí hay una escalera")
+	if level == 0 and _stairs_at(cx, cz) != null:
+		return _fail(xf, "Ahí hay una escalera: poné primero el entrepiso")
 	var prefix := "r" if level == 0 else "r1"
 	if not _slab_supported(prefix, level, cx, cz):
 		return _fail(xf, "Necesita una pared que lo sostenga")
@@ -522,7 +553,8 @@ func _surface_y(cx: int, cz: int, c: Vector3) -> float:
 	return _corner_heights(c).y + 0.05
 
 
-func _compute_edge(id: String, aim: Vector3) -> Dictionary:
+## on_stairs: la mira cae sobre la escalera, así que la altura de la mira no dice nada sobre el nivel.
+func _compute_edge(id: String, aim: Vector3, on_stairs: bool = false) -> Dictionary:
 	var ix := roundi(aim.x / CELL)
 	var iz := roundi(aim.z / CELL)
 	var dx := absf(aim.x - ix * CELL)
@@ -548,10 +580,15 @@ func _compute_edge(id: String, aim: Vector3) -> Dictionary:
 		if f != null:
 			has_floor = true
 			base = maxf(base, f.global_position.y)
-	# Si apuntás a la altura del piso de arriba, la pieza va arriba (sobre el entrepiso).
+	# Apuntando a una pared de abajo, la nueva va encima (pared sobre pared). Si no hay nada abajo, apuntando a la
+	# altura del piso de arriba la pieza va arriba (sobre el entrepiso).
+	var below = _piece("e:" + tail)
 	var level := 0
-	if has_floor and id != "palisade" and aim.y >= base + Catalog.WALL_H - 0.15:
-		level = 1
+	if has_floor and id != "palisade":
+		if below != null and below.id != "palisade" and _piece("e1:" + tail) == null:
+			level = 1
+		elif not on_stairs and aim.y >= base + Catalog.WALL_H - 0.15:
+			level = 1
 	var key := ("e:" if level == 0 else "e1:") + tail
 	var along := Vector3(cos(yaw), 0.0, -sin(yaw)) * 1.5
 	if level == 1:
@@ -568,11 +605,17 @@ func _compute_edge(id: String, aim: Vector3) -> Dictionary:
 		return _fail(xf, "Necesita un cimiento al lado")
 	if level == 1:
 		var has_deck := false
+		var roof_below := false
 		for s in _edge_sides(key):
 			if _deck_at(s.x, s.y) != null:
 				has_deck = true
-		if not has_deck:
-			return _fail(xf, "Arriba necesita un entrepiso al lado")
+			if _roof_at(s.x, s.y, 0) != null:
+				roof_below = true
+		var wall_below: bool = below != null and below.id != "palisade"
+		if not has_deck and not wall_below:
+			return _fail(xf, "Arriba necesita un entrepiso al lado o una pared abajo")
+		if not has_deck and roof_below:
+			return _fail(xf, "Abajo hay un techo")
 	if _in_settlement(center):
 		return _fail(xf, "Muy cerca de la aldea")
 	if not has_floor:
