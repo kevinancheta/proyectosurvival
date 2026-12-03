@@ -11,10 +11,6 @@ const COAT_SHADER := preload("res://shaders/horse_coat.gdshader")
 const HAIR_SHADER := preload("res://shaders/horse_hair.gdshader")
 
 ## Capas de pelo sobre el cuerpo (0 = sin capas: más liviano, pero sin el aspecto peludo de cerca).
-## A qué distancia (m) se deja de dibujar un caballo entero, con sus sombras. El margen evita que "salte".
-const VIEW_RANGE := 160.0
-const VIEW_MARGIN := 10.0
-
 const FUR_SHELLS := 5
 ## Hasta qué distancia (m) se dibujan las capas de pelo; más lejos queda el pelaje liso, que no se nota.
 const SHELL_DISTANCE := 28.0
@@ -121,14 +117,10 @@ static func make(coat: int = 0, saddled: bool = false) -> Node3D:
 		var kind: int = p["kind"]
 		if kind == 2:
 			mi.material_override = hair
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # la sombra de mechones finos no se nota
 		elif kind == 3:
 			mi.material_override = _eye_material()
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		else:
 			mi.material_override = fur
-		mi.visibility_range_end = VIEW_RANGE
-		mi.visibility_range_end_margin = VIEW_MARGIN
 		parent.add_child(mi)
 		if kind == 0 and p.has("shell_mesh"):
 			var sh := MeshInstance3D.new()
@@ -148,12 +140,24 @@ static func make(coat: int = 0, saddled: bool = false) -> Node3D:
 			mi.position = part["pos"]
 			mi.rotation_degrees = part["rot"]
 			mi.scale = part["sc"]
-			mi.visibility_range_end = VIEW_RANGE
-			mi.visibility_range_end_margin = VIEW_MARGIN
 			nodes[part["p"]].add_child(mi)
 
 	root.set_meta("pivots", nodes)
 	return root
+
+
+## Le pone la silla y el equipo a un caballo que ya está armado (por ejemplo, al domarlo).
+## root: el Node3D que devolvió make().
+static func add_saddle(root: Node3D) -> void:
+	var nodes: Dictionary = root.get_meta("pivots")
+	for part in SADDLE_PARTS:
+		var mi := MeshInstance3D.new()
+		mi.mesh = _mesh(String(part["t"]), part["d"])
+		mi.material_override = _material(FIXED[part["c"]])
+		mi.position = part["pos"]
+		mi.rotation_degrees = part["rot"]
+		mi.scale = part["sc"]
+		nodes[part["p"]].add_child(mi)
 
 
 # ------------------------------------------------------------------ materiales

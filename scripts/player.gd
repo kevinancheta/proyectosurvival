@@ -1,7 +1,7 @@
 extends CharacterBody3D
 ## Jugador en primera persona. Se arma todo por código, no necesita escena propia.
 ## Controles: WASD o flechas = moverte, Shift = correr, Espacio = saltar,
-## E = usar / colocar / abrir, F = quitar o cambiar una puerta o ventana, clic izquierdo = golpear, 1 / 2 / 3 / 4 / rueda del mouse = hacha, pico, plano (construir) o martillo (mejorar),
+## clic izquierdo = golpear, 1 / 2 / 3 / 4 / rueda del mouse = hacha, pico, plano (construir) o martillo (mejorar),
 ## Esc = soltar el mouse. Con el plano: clic derecho mantenido = menú circular, R = girar la pieza.
 
 signal target_changed(text: String)          # lo que estás apuntando ("" si nada)
@@ -22,9 +22,6 @@ const GRAVITY := 20.0
 const REACH := 3.4              # alcance de los golpes, en metros
 const SWING_COOLDOWN := 0.55    # segundos entre golpes
 const SWING_HIT_DELAY := 0.16   # cuándo, dentro del golpe, pega de verdad
-const STEP_H_STAIRS := 1.0     # lo mismo, pero contra el costado de una escalera
-const STEP_LEAD := 0.4         # cuánto avanza el cuerpo al subir un escalón
-const STEP_H := 0.6           # escalón más alto que se sube caminando
 const TOOL_IDS := ["axe", "pickaxe", "plan", "hammer"]   # 3 = plano (construir), 4 = martillo (mejorar)
 const TOOL_POS := Vector3(0.38, -0.58, -0.62)   # dónde se ve la herramienta (relativo a la cámara)
 const TOOL_REST := Vector3(-0.2, 0.35, 0.15)    # cómo la lleva en reposo (x = inclinación, y = giro hacia la mira, z = ladeo)
@@ -51,7 +48,7 @@ func _ready() -> void:
 	_setup_inputs()
 	# Capa 4: el jugador choca con el mundo (capa 1), pero no con los objetos sueltos (capa 2).
 	collision_layer = 4
-	collision_mask = 1 | 32   # el mundo (1) y los caballos (32)
+	collision_mask = 1 | 32 | 64   # el mundo (1), los caballos (32) y las carretas (64)
 	add_to_group("player")
 
 	var shape := CapsuleShape3D.new()
@@ -116,8 +113,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				builder.rotate_piece()
 			elif key.keycode == KEY_E:
 				interact()
-			elif key.keycode == KEY_F:
-				interact_alt()
 			elif key.keycode == KEY_G:
 				ExplosiveScript.try_place(self)
 	elif event is InputEventMouseButton:
@@ -160,10 +155,7 @@ func _physics_process(delta: float) -> void:
 
 	velocity.x = lerpf(velocity.x, direction.x * speed, response)
 	velocity.z = lerpf(velocity.z, direction.z * speed, response)
-	var stepped := _step_up(direction * speed, delta)
 	move_and_slide()
-	if stepped > 0.0:
-		move_and_collide(Vector3.DOWN * stepped)   # baja de nuevo al piso del escalón
 
 	# Red de seguridad por si algo sale mal y te caés del mapa.
 	if global_position.y < -60.0:
@@ -176,38 +168,6 @@ func _physics_process(delta: float) -> void:
 			and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		if current_tool == "axe" or current_tool == "pickaxe":
 			_start_swing()
-
-
-## Sube solo los escalones bajos (el borde de una escalera, un umbral, un cimiento poco más alto que el suelo) sin
-## tener que saltar. Los muros altos y las paredes siguen frenándote. Los costados de una escalera se suben hasta 1 m,
-## porque con las paredes pegadas el cuerpo no llega al pie de la rampa. Devuelve la altura que levantó (0 si no).
-func _step_up(wish: Vector3, delta: float) -> float:
-	if not is_on_floor() or wish.length() < 0.5:
-		return 0.0
-	var motion := wish.normalized() * maxf(wish.length() * delta, 0.12)
-	var col := KinematicCollision3D.new()
-	if not test_move(global_transform, motion, col):
-		return 0.0                            # nada lo frena
-	if col.get_normal().y > 0.6:
-		return 0.0                            # es una pendiente o un borde bajito: move_and_slide lo resuelve
-	var h := STEP_H
-	var obstacle = col.get_collider()
-	if obstacle != null and obstacle.has_meta("piece") and obstacle.get_meta("piece").id == "stairs":
-		h = STEP_H_STAIRS
-	var up := Vector3.UP * h
-	if test_move(global_transform, up):
-		return 0.0                            # hay un techo encima
-	var raised := global_transform.translated(up)
-	if test_move(raised, motion):
-		return 0.0                            # a esa altura sigue trabado: es una pared
-	# El cuerpo tiene que quedar con el centro ya sobre el escalón (si no, resbala de vuelta por el canto).
-	var lead := wish.normalized() * STEP_LEAD
-	if test_move(raised, lead):
-		lead = motion
-	if not test_move(raised.translated(lead), Vector3.DOWN * (h + 0.05)):
-		return 0.0                            # del otro lado no hay piso donde apoyarse
-	global_position += up + lead
-	return h
 
 
 ## Lo llaman los objetos sueltos cuando los recogés.
@@ -279,7 +239,7 @@ func _build_tools() -> void:
 func _cast() -> Dictionary:
 	var from := camera.global_position
 	var to := from - camera.global_transform.basis.z * REACH
-	var query := PhysicsRayQueryParameters3D.create(from, to, 1 | 16 | 32, [get_rid()])
+	var query := PhysicsRayQueryParameters3D.create(from, to, 1 | 16 | 32 | 64, [get_rid()])
 	return get_world_3d().direct_space_state.intersect_ray(query)
 
 
@@ -302,7 +262,7 @@ func _target_of(c):
 	return c
 
 
-## Tecla E: colocar o abrir/cerrar una puerta o ventana, usar lo que apuntás.
+## Tecla E: abrir una puerta.
 func interact() -> void:
 	if mount != null:
 		dismount()
@@ -312,25 +272,7 @@ func interact() -> void:
 		return
 	var c = _target_of(hit["collider"])
 	if c != null and c.has_method("interact"):
-		var msg = c.interact(self)
-		_target_text = "?"   # que se actualice el texto de lo que apuntás
-		if msg is String and msg != "" and builder != null:
-			builder.notice.emit(msg)
-
-
-## Tecla F: quitar la puerta o ventana colocada en un marco (abierta y sin candado) o cambiarla por una mejor.
-func interact_alt() -> void:
-	if mount != null:
-		return
-	var hit := _cast()
-	if hit.is_empty():
-		return
-	var c = _target_of(hit["collider"])
-	if c != null and c.has_method("alt_interact"):
-		var msg = c.alt_interact(self)
-		_target_text = "?"
-		if msg is String and msg != "" and builder != null:
-			builder.notice.emit(msg)
+		c.interact(self)
 
 
 func _start_swing() -> void:
@@ -411,7 +353,8 @@ func mount_horse(horse) -> void:
 	if builder:
 		builder.set_active(false)
 	horse.set_rider(self)
-	_target_text = "@[E] Desmontar"
+	var exit_label = horse.get("exit_text")       # la carreta dice "Bajar de la carreta"
+	_target_text = "@[E] " + (String(exit_label) if exit_label != null else "Desmontar")
 	target_changed.emit(_target_text)
 
 

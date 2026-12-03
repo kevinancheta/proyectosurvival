@@ -1,10 +1,10 @@
-
 extends CharacterBody3D
 ## Carreta tirada por un caballo. Tres zonas para interactuar:
 ## asiento -> subir a manejarla
 ## caja -> guardar todo / sacar todo
-## varas -> enganchar un caballo suelto
+## varas -> enganchar un caballo domado que esté cerca
 ## Capa de colisión 64: el jugador y los golpes la ven.
+## Las carretas de la aldea están A LA VENTA (sin caballo): al comprarla pasa a ser tuya (ver stable_manager.gd).
 
 const CartFactory := preload("res://scripts/cart_factory.gd")
 
@@ -27,12 +27,17 @@ var gallop: bool = false
 var steer_visual: float = 0.0
 var slope: float = 0.0
 var exit_text: String = "Bajar de la carreta"
+var for_sale: bool = true                # a la venta: hay que comprarla antes de usarla
+var price: int = 80                      # monedas
+var owner_id: String = ""                # dueño (cuando se compra)
 
 var _visual: Node3D
 var _wheels: Array = []
 var _seat: Node3D
 var _anchor: Node3D
 var _wheel_angle: float = 0.0
+var _sign: Label3D
+var _wild_near: bool = false
 
 
 class Part extends RefCounted:
@@ -80,6 +85,22 @@ func _ready() -> void:
 
 	add_to_group("carts")
 
+	# Sin el registro de dueños no se puede comprar: queda de uso libre.
+	if _mgr() == null:
+		for_sale = false
+
+	# Cartel flotante con el precio
+	_sign = Label3D.new()
+	_sign.position = Vector3(0.0, 2.35, 0.2)
+	_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_sign.pixel_size = 0.006
+	_sign.font_size = 36
+	_sign.outline_size = 10
+	_sign.modulate = Color(0.97, 0.93, 0.8)
+	_sign.outline_modulate = Color(0.1, 0.06, 0.02)
+	add_child(_sign)
+	refresh_sign()
+
 
 func _add_shape(shape: Shape3D, pos: Vector3) -> void:
 	var cs := CollisionShape3D.new()
@@ -112,6 +133,12 @@ func _add_part(kind: String, size: Vector3, pos: Vector3) -> void:
 # INTERACCIÓN
 
 func part_prompt(kind: String) -> String:
+	if for_sale:
+		return "@[E] Comprar la carreta (%d monedas)" % price
+
+	if not _can_use():
+		return "@Carreta de otro jugador"
+
 	match kind:
 		"seat":
 			if horse == null:
@@ -130,7 +157,10 @@ func part_prompt(kind: String) -> String:
 			var h = _nearest_free_horse()
 
 			if h == null:
-				return "@No hay ningún caballo suelto cerca para enganchar"
+				if _wild_near:
+					return "@Ese caballo es salvaje: primero hay que domarlo"
+
+				return "@No hay ningún caballo domado cerca para enganchar"
 
 			return "@[E] Enganchar caballo " + h.coat_label()
 
@@ -138,6 +168,23 @@ func part_prompt(kind: String) -> String:
 
 
 func part_interact(kind: String, player) -> void:
+	var mgr = _mgr()
+
+	if for_sale:
+		if mgr != null:
+			var problem: String = mgr.buy_cart(self, player)
+
+			if problem != "" and player.builder != null:
+				player.builder.notice.emit(problem)
+
+		return
+
+	if mgr != null and not mgr.can_use_cart(self, player):
+		if player.builder != null:
+			player.builder.notice.emit("Esa carreta es de otro jugador")
+
+		return
+
 	match kind:
 		"seat":
 			if horse != null and driver == null and player.mount == null:
@@ -180,9 +227,13 @@ func _toggle_store(player) -> void:
 			store[item] = int(store.get(item, 0)) + n
 
 
-## Busca el caballo libre más cercano.
+## Busca el caballo libre y domado más cercano (de la aldea o tuyo). Si hay uno salvaje a tiro, lo anota en _wild_near.
 
 func _nearest_free_horse():
+	_wild_near = false
+
+	var mgr = _mgr()
+	var pl = get_tree().get_first_node_in_group("player")
 	var best = null
 	var best_d: float = HITCH_RANGE
 
@@ -192,11 +243,41 @@ func _nearest_free_horse():
 
 		var d: float = h.global_position.distance_to(_anchor.global_position)
 
-		if d < best_d:
-			best = h
-			best_d = d
+		if d >= best_d:
+			continue
+
+		if not h.tamed:
+			_wild_near = true
+			continue
+
+		if mgr != null and pl != null and not mgr.can_use_horse(h, pl):
+			continue
+
+		best = h
+		best_d = d
 
 	return best
+
+
+func _mgr():
+	return get_tree().get_first_node_in_group("stable_manager")
+
+
+func _can_use() -> bool:
+	var mgr = _mgr()
+	var pl = get_tree().get_first_node_in_group("player")
+
+	return mgr == null or pl == null or mgr.can_use_cart(self, pl)
+
+
+## Actualiza el cartel de precio (se oculta cuando la carreta ya tiene dueño).
+
+func refresh_sign() -> void:
+	if _sign == null:
+		return
+
+	_sign.visible = for_sale
+	_sign.text = "SE VENDE\n%d monedas" % price
 
 
 ## Engancha un caballo.

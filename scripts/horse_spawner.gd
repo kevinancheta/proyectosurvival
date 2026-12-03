@@ -1,4 +1,3 @@
-
 extends Node
 ## Reparte los caballos del mundo: manadas sueltas en las Llanuras Reales y dos caballos ensillados en un palenque
 ## de la aldea. También genera dos carretas al oeste del palenque.
@@ -9,6 +8,7 @@ const HorseFactory := preload("res://scripts/horse_factory.gd")
 const SettlementsScript := preload("res://scripts/settlements.gd")
 const WorldMapScript := preload("res://scripts/world_map.gd")
 const CartScript := preload("res://scripts/cart.gd")
+const StableManagerScript := preload("res://scripts/stable_manager.gd")
 
 const HERDS := 6
 const HERD_MIN := 2
@@ -30,6 +30,12 @@ func setup(world: Node3D) -> void:
 	_world = world
 	name = "Horses"
 	_rng.seed = WorldMapScript.SEED + 77
+
+	# Registro de dueños, compras y doma (ver stable_manager.gd)
+	var stable = StableManagerScript.new()
+	stable.name = "Establo"
+	add_child(stable)
+
 	_spawn()
 
 
@@ -69,8 +75,7 @@ func _spawn_village() -> void:
 
 
 ## Genera las dos carretas al oeste de la aldea.
-## La primera aparece con un caballo enganchado.
-## La segunda aparece sin caballo.
+## Las dos están a la venta y sin caballo (ver cart.gd y stable_manager.gd).
 
 func _spawn_carts() -> void:
 	print("CARTS: creando carretas")
@@ -87,13 +92,6 @@ func _spawn_carts() -> void:
 		cart.rotation.y = PI * 0.5
 
 		add_child(cart)
-
-		if i == 0:
-			var h = HorseScript.new()
-			h.coat = _rng.randi() % HorseFactory.COATS.size()
-			h.position = cart.position
-			add_child(h)
-			cart.hitch_horse(h)
 
 	print("CARTS: dos carretas agregadas")
 
@@ -148,6 +146,7 @@ func _add_horse(pos: Vector3, saddled: bool, home: Vector3, roam: float) -> void
 	var h = HorseScript.new()
 	h.coat = _rng.randi() % HorseFactory.COATS.size()
 	h.saddled = saddled
+	h.tamed = saddled      # los del palenque (ensillados) ya están domados y son de la aldea; los de las manadas son salvajes
 	h.home = home
 	h.roam_radius = roam
 	h.position = pos
@@ -191,4 +190,3 @@ func _is_free(x: float, z: float) -> bool:
 	q.collision_mask = 1
 
 	return space.intersect_shape(q, 1).is_empty()
-

@@ -7,7 +7,6 @@ extends CharacterBody3D
 const HorseFactory := preload("res://scripts/horse_factory.gd")
 const WorldMapScript := preload("res://scripts/world_map.gd")
 
-const ANIMATE_RANGE := 190.0   # más allá de esto el caballo no anima (se deja de dibujar a los 160 m)
 const GRAVITY := 20.0
 const WALK_SPEED := 1.6        # paseo del caballo suelto (m/s)
 const RIDE_SPEED := 6.5        # montado, al paso ligero
@@ -19,6 +18,11 @@ const JUMP_SPEED := 7.4        # salta obstáculos de poco más de un metro
 const STAMINA_DRAIN := 0.14    # el galope dura unos 7 segundos
 const STAMINA_RECOVER := 0.22
 const SADDLE_DROP := 0.86      # el origen del jugador queda esto debajo de la silla (va sentado)
+const TAME_TIME := 6.0         # segundos que lleva domar un caballo salvaje (mantener E, quieto, apuntándole)
+const TAME_RANGE := 3.6        # a qué distancia hay que estar para domarlo
+const SPOOK_DISTANCE := 9.0    # un caballo salvaje se asusta si te acercás corriendo a menos de esto
+const SPOOK_SPEED := 6.2       # (caminando a 5 m/s no se asusta; corriendo a 8,5 sí)
+const FLEE_SPEED := 8.0        # huye al galope unos segundos
 
 @export var coat: int = 0               # pelaje (índice en HorseFactory.COATS)
 @export var saddled: bool = false       # con silla de montar
@@ -27,6 +31,8 @@ var roam_radius := 18.0
 
 var rider = null                        # el jugador que lo monta (null = suelto)
 var hitch = null                        # carreta a la que está enganchado (null = libre)
+var tamed := true                       # false = salvaje: hay que domarlo (mantené E, quieto) antes de montarlo o engancharlo
+var owner_id: String = ""               # dueño ("" = de la aldea: lo puede usar cualquiera)
 var stamina := 1.0
 
 var _visual: Node3D
@@ -43,6 +49,9 @@ var _target := Vector3.ZERO
 var _graze := false
 var _stuck := 0.0
 var _water_t := 0.0
+var _tame := 0.0                        # avance de la doma (0 a 1)
+var _spooked := 0.0                     # tiempo que le queda de huida
+var _flee_from := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -84,15 +93,30 @@ func _add_shape(shape: Shape3D, pos: Vector3) -> void:
 
 ## Texto que sale al apuntarlo ("@" = se muestra tal cual, sin "Clic izquierdo:").
 func get_prompt(_tool_id: String) -> String:
-	if hitch != null:
-		return "@[E] Desenganchar caballo"
 	if rider != null:
 		return ""
+	if not tamed:
+		if _spooked > 0.0:
+			return "@Caballo salvaje asustado"
+		if _tame > 0.0:
+			return "@Domando…  %d%%   (seguí manteniendo E, sin moverte)" % int(_tame * 100.0)
+		return "@Caballo salvaje · mantené E para domarlo (acercate caminando, sin correr)"
+	if not _can_use():
+		return "@Caballo de otro jugador"
+	if hitch != null:
+		return "@[E] Desenganchar caballo"
 	return "@[E] Montar caballo " + HorseFactory.coat_name(coat)
 
 
 ## Lo llama el jugador al apretar E mirándolo.
 func interact(player) -> void:
+	if not tamed:
+		return                                       # la doma se hace manteniendo E (ver _update_taming)
+	var mgr = _mgr()
+	if mgr != null and not mgr.can_use_horse(self, player):
+		if player.builder != null:
+			player.builder.notice.emit("Ese caballo es de otro jugador")
+		return
 	if hitch != null:
 		hitch.unhitch()
 		return
@@ -125,6 +149,8 @@ func _physics_process(delta: float) -> void:
 	if hitch != null:
 		return                                       # lo mueve la carreta (ver cart.gd)
 	_time += delta
+	if not tamed:
+		_update_taming(delta)
 	var facing := -global_transform.basis.z
 	facing.y = 0.0
 	facing = facing.normalized()
@@ -161,10 +187,7 @@ func _physics_process(delta: float) -> void:
 		var ff := -global_transform.basis.z
 		_slope = clampf(atan2(-(n.x * ff.x + n.z * ff.z), n.y), -0.6, 0.6)
 
-	# Un caballo lejano no se dibuja (ver HorseFactory.VIEW_RANGE): no hace falta moverle las patas.
-	var cam := get_viewport().get_camera_3d()
-	if rider != null or cam == null or cam.global_position.distance_squared_to(global_position) < ANIMATE_RANGE * ANIMATE_RANGE:
-		_animate(delta)
+	_animate(delta)
 
 	if rider != null:
 		var saddle: Node3D = _p["saddle"]
@@ -207,6 +230,10 @@ func _ride_control(delta: float, facing: Vector3) -> float:
 func _ai_control(delta: float, facing: Vector3) -> float:
 	_gallop = false
 	_timer -= delta
+	if _spooked > 0.0:
+		return _flee_control(delta, facing)
+	if _tame > 0.0:
+		return 0.0                                    # lo están domando: se queda quieto
 	if _state == "idle":
 		if _timer <= 0.0:
 			_pick_target()
@@ -380,3 +407,84 @@ func _ground_height(p: Vector3) -> float:
 	if hit.is_empty():
 		return p.y
 	return hit["position"].y
+
+
+# ------------------------------------------------------------------- doma
+
+func _mgr():
+	return get_tree().get_first_node_in_group("stable_manager")
+
+
+## ¿El jugador puede usar este caballo? (domado y suyo, o de la aldea)
+func _can_use() -> bool:
+	var mgr = _mgr()
+	var pl = get_tree().get_first_node_in_group("player")
+	return mgr == null or pl == null or mgr.can_use_horse(self, pl)
+
+
+## Caballo salvaje: se asusta si te acercás corriendo (o montado) y se deja domar si le apuntás, mantenés E y
+## te quedás casi quieto cerca de él (TAME_TIME segundos). Si te movés rápido, el progreso baja.
+func _update_taming(delta: float) -> void:
+	var pl = get_tree().get_first_node_in_group("player")
+	if pl == null:
+		return
+	var dist: float = pl.global_position.distance_to(global_position)
+	var pspeed: float = Vector2(pl.velocity.x, pl.velocity.z).length()
+	var riding: bool = pl.mount != null
+
+	if _spooked <= 0.0 and ((riding and dist < 12.0) or (not riding and dist < SPOOK_DISTANCE and pspeed > SPOOK_SPEED)):
+		_spooked = 4.0
+		_flee_from = pl.global_position
+		_tame = 0.0
+		return
+
+	var aimed := false
+	if not riding and _spooked <= 0.0 and dist < TAME_RANGE and pspeed < 3.5 and Input.is_key_pressed(KEY_E):
+		var hit: Dictionary = pl._cast()
+		aimed = not hit.is_empty() and hit["collider"] == self
+	if aimed:
+		_tame = minf(_tame + delta / TAME_TIME, 1.0)
+		if _tame >= 1.0:
+			_finish_taming(pl)
+	else:
+		_tame = maxf(_tame - delta * 0.6, 0.0)
+
+
+func _finish_taming(pl) -> void:
+	_tame = 0.0
+	var mgr = _mgr()
+	if mgr != null:
+		mgr.tame(self, pl)
+	else:
+		tamed = true
+	if not saddled:
+		HorseFactory.add_saddle(_visual)         # recién domado, se le pone la montura
+		saddled = true
+
+
+## Huye al galope, lejos de donde estaba el jugador, hasta que se le pasa el susto.
+func _flee_control(delta: float, facing: Vector3) -> float:
+	_spooked -= delta
+	_gallop = true
+	var away := global_position - _flee_from
+	away.y = 0.0
+	if away.length() < 0.1:
+		away = facing
+	var diff := facing.signed_angle_to(away.normalized(), Vector3.UP)
+	rotation.y += clampf(diff, -3.0 * delta, 3.0 * delta)
+	_water_t -= delta
+	var stop := _spooked <= 0.0 or _stuck > 1.0
+	if _water_t <= 0.0:
+		_water_t = 0.3
+		var ahead := global_position + facing * 4.0
+		if WorldMapScript.water_distance(ahead.x, ahead.z) < 1.5:
+			stop = true
+	if stop:
+		_spooked = 0.0
+		_gallop = false
+		home = global_position
+		_enter_idle()
+		return 0.0
+	if absf(diff) > 1.2:
+		return 0.0
+	return FLEE_SPEED
