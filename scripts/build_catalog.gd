@@ -37,6 +37,8 @@ const TIERS := ["Paja", "Madera", "Piedra", "Metal"]
 const TIER_ITEM := ["Palo", "Tronco", "Piedra", "Hierro"]   # con qué se paga cada nivel
 const STRAW_HP := 100.0                                      # vida de toda pieza de paja
 const TIER_HP_MULT := [1.0, 2.5, 6.0, 10.0]                  # paja 100, madera 250, piedra 600, metal 1000
+const LEVEL_LOSS := 0.85        # cada piso aguanta el 85% del de abajo: 100%, 85%, 72%, 61%, 52%, 44%...
+const LEVEL_MIN := 0.1          # y nunca baja del 10%: los pisos son ilimitados pero cada vez más frágiles
 const TIER_COST := [1.0, 0.8, 1.2, 0.7]                      # multiplicador del costo base
 
 const LOG := Color(0.43, 0.30, 0.18)
@@ -91,10 +93,15 @@ static func cost(id: String, tier: int) -> Dictionary:
 	return {TIER_ITEM[tier]: int(ceil(float(PIECES[id]["units"]) * TIER_COST[tier]))}
 
 
-static func max_hp(id: String, tier: int) -> float:
+## Cuánto de su resistencia conserva una pieza según el piso en el que está (0 = el de abajo: 100%).
+static func level_factor(level: int) -> float:
+	return maxf(pow(LEVEL_LOSS, maxi(level, 0)), LEVEL_MIN)
+
+
+static func max_hp(id: String, tier: int, level: int = 0) -> float:
 	if not is_tiered(id):
 		return float(PIECES[id]["hp"])
-	return STRAW_HP * float(TIER_HP_MULT[tier])
+	return STRAW_HP * float(TIER_HP_MULT[tier]) * level_factor(level)
 
 
 static func cost_text(c: Dictionary) -> String:

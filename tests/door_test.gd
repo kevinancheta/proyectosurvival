@@ -17,6 +17,9 @@ func _init() -> void:
 	await physics_frame
 	var pm = main.property_manager
 	var player = main.get_node("Player")
+	# El juego puede arrancar con palos y troncos de prueba: la prueba parte sin esos materiales.
+	for mat in ["Palo", "Tronco"]:
+		player.inventory.remove(mat, player.inventory.get_count(mat))
 	var inv = player.inventory
 
 	check(pm.houses.size() == 7, "hay 7 casas registradas", str(pm.houses.size()))

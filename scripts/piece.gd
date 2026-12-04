@@ -14,6 +14,7 @@ const DAMAGE := {"axe": 15.0, "pickaxe": 8.0}
 var id := "floor"
 var tier := 0                  # 0 paja, 1 madera, 2 piedra, 3 metal
 var key := ""                  # casilla o borde que ocupa (lo usa el Builder)
+var level := 0                 # piso en el que está (0 = el de abajo): cada piso es más débil que el de abajo
 var built := true
 var hp := 1.0
 var door_open := false         # la hoja (puerta o ventana) está abierta
@@ -31,7 +32,7 @@ func setup(piece_id: String, piece_tier: int = 0, piece_variant: String = "") ->
 	variant = piece_variant
 	id = piece_id
 	tier = piece_tier
-	hp = Catalog.max_hp(id, tier)
+	hp = Catalog.max_hp(id, tier, level)
 	_rebuild_model()
 
 
@@ -91,9 +92,9 @@ func get_prompt(tool_id: String = "axe") -> String:
 			lines.append("@%s no se mejora" % pname)
 	elif tool_id == "axe" or tool_id == "pickaxe":
 		if _leaf_shields():
-			lines.append("Destruir %s (%d%%)" % [Catalog.leaf_item(id, fit_tier), int(100.0 * leaf_hp / leaf_max_hp())])
+			lines.append("Destruir %s (%d%%)%s" % [Catalog.leaf_item(id, fit_tier), int(100.0 * leaf_hp / leaf_max_hp()), _level_text()])
 		else:
-			lines.append("Destruir %s (%d%%)" % [pname, int(100.0 * hp / Catalog.max_hp(id, tier))])
+			lines.append("Destruir %s (%d%%)%s" % [pname, int(100.0 * hp / Catalog.max_hp(id, tier, level)), _level_text()])
 	if Catalog.has_leaf_slot(id):
 		var what := "puerta" if id == "door" else "ventana"
 		if fit_tier < 0:
@@ -115,7 +116,14 @@ func _leaf_shields() -> bool:
 
 
 func leaf_max_hp() -> float:
-	return Catalog.STRAW_HP * float(Catalog.TIER_HP_MULT[maxi(fit_tier, 0)])
+	return Catalog.STRAW_HP * float(Catalog.TIER_HP_MULT[maxi(fit_tier, 0)]) * Catalog.level_factor(level)
+
+
+## " · piso 3, resistencia 61%" para las piezas de los pisos de arriba; vacío abajo.
+func _level_text() -> String:
+	if level <= 0:
+		return ""
+	return "  ·  piso %d, resistencia %d%%" % [level, int(round(100.0 * Catalog.level_factor(level)))]
 
 
 ## Lo llama el jugador en cada golpe con hacha o pico.
@@ -167,7 +175,7 @@ func try_upgrade(player) -> String:
 	for item in c:
 		player.inventory.remove(item, int(c[item]))
 	tier += 1
-	hp = Catalog.max_hp(id, tier)
+	hp = Catalog.max_hp(id, tier, level)
 	_rebuild_model()
 	_pulse()
 	return ""
