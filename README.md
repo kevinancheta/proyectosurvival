@@ -23,6 +23,8 @@ La primera vez Godot tarda un momento en importar el proyecto. Si aparece algún
 | Espacio | Saltar |
 | Clic izquierdo (mantenido) | Golpear: talar árboles y picar rocas |
 | 1 / 2 / 3 / 4 o rueda del mouse | Hacha, pico, plano (construir) y martillo (mejorar) |
+| E | Usar: abrir o cerrar puertas y ventanas, colocar una en un marco vacío |
+| F | Quitar o cambiar por una mejor la puerta o ventana de un marco (abierta y sin candado) |
 | Esc | Soltar el mouse (clic para volver a capturarlo) |
 
 ## Recolección
@@ -90,11 +92,21 @@ Etapas del mapa: 1. [x] terreno por regiones, montañas, costa, nieve, chunks ·
 Dos herramientas: el **plano** (tecla 3) construye y el **martillo** (tecla 4) solo mejora.
 - **Plano**: clic derecho *mantenido* abre el menú circular; mové el mouse hacia la pieza y soltá para elegirla (Esc cancela). R gira la pieza. Clic izquierdo la coloca, siempre de **paja** (100 de vida) y se paga al instante. El fantasma se ve verde si se puede y rojo si no, y el texto de abajo dice por qué.
 - **Martillo**: clic izquierdo sobre una pieza la sube al siguiente nivel: paja → madera → piedra → metal.
-- Reglas: nada se puede construir en el agua (ríos, lagos, fosos, mar y orillas). La **pared y la puerta** necesitan un cimiento al lado. El **techo** necesita cimiento debajo y una pared que lo sostenga (o un techo vecino conectado a una). La empalizada, la fogata y el cofre van sobre suelo firme.
-- Si se destruye un cimiento o una pared, lo que dependía de eso **se derrumba** y suelta la mitad de sus materiales.
+- **Piezas**: cimiento, pared, marco de puerta, marco de ventana, escalera en L, entrepiso, techo, empalizada y fogata. Las paredes miden 3,2 m de alto.
+- **Puertas y ventanas**: la pared trae solo el **marco** (el hueco con su borde de madera, de 1,4 m de ancho por 2,5 m de alto en la puerta). La puerta o la ventana es un objeto aparte (se va a craftear; por ahora se consiguen de prueba) de cuatro niveles (paja, madera, piedra, metal):
+  - **E** sobre un marco vacío coloca la mejor puerta o ventana que lleves; con una colocada, la abre o cierra.
+  - **F** la quita (vuelve a la mochila) o la cambia por una mejor si llevás una. Solo se puede con la hoja **abierta y sin candado**.
+  - Cerrada protege al marco: los golpes del hacha le llegan primero a ella (100 / 250 / 600 / 1000 de vida según el nivel). Si se rompe, el marco queda vacío. Si se rompe el marco, la puerta o ventana colocada se recupera.
+- **Pisos ilimitados**: el cimiento es el piso de abajo y cada **entrepiso** (sobre las paredes) suma un piso más, sin tope: paredes, marcos, escalera y techo van en el piso que apuntes. Cada piso aguanta el 85% del de abajo (100%, 85%, 72%, 61%, 52%...) y nunca baja del 10%, así que se puede construir tan alto como se quiera pero cada vez más frágil. El plano muestra el piso y su resistencia, y al apuntar una pieza de arriba se ve su porcentaje.
+- **Escalera en L**: va sobre **un solo cimiento** (o sobre un entrepiso, para seguir subiendo): escalones abiertos de tablas con largueros; sube pegada a una pared, gira en el descansillo de la esquina y sube por la pared de al lado (R la gira). Apuntando al cimiento sube al piso 1; apuntando a un entrepiso, sube al piso siguiente. El entrepiso de arriba se abre solo para dejarla pasar y deja un descanso al ras al final, así que se pasa al piso de arriba caminando. Una casilla no puede tener dos escaleras seguidas una sobre otra: la que sigue subiendo va en otra casilla.
+- **Pared sobre pared**: apuntando a una pared (o marco), la nueva se coloca **encima de la más alta de ese borde**, aunque no haya entrepiso (sirve para cerrar la caja de la escalera o hacer una torre). El techo va sobre el último piso de la casilla. Si se rompe una pieza, todo lo que se apoyaba en ella se derrumba, piso por piso. Apuntar a la escalera cuenta como el piso de la escalera, así que cerca de ella se pueden poner paredes normalmente.
+- **Subir escalones**: el jugador sube solo los escalones de hasta 60 cm (y los costados de la escalera, hasta 1 m) sin saltar; las paredes siguen frenándote.
+- Reglas: nada se puede construir en el agua (ríos, lagos, fosos, mar y orillas). Las paredes piden un cimiento (o entrepiso) al lado. El entrepiso y el techo piden una pared que los sostenga (o una pieza vecina conectada a una). La empalizada y la fogata van sobre suelo firme.
+- Si se destruye un cimiento o una pared, lo que dependía de eso **se derrumba** (en cadena) y suelta la mitad de sus materiales.
 - Cada nivel se paga con un material: Paja = Palos, Madera = Troncos, Piedra = Piedras, Metal = Hierro.
-- Cimiento y pared (base 8): 8 palos / 7 troncos / 10 piedras / 6 hierro. Puerta y empalizada (base 6), techo (base 8). Fogata (2 troncos + 3 piedras) y cofre (5 troncos) no se mejoran.
-- Vida: paja 100, madera 250, piedra 600, metal 1000. Hacha o pico rompen la pieza y devuelven la mitad de su costo.
+- Costos base (paja): cimiento, pared y entrepiso 8; ventana 7; puerta y empalizada 6; escalera 10; techo 8. Se pagan en 8 palos / 7 troncos / 10 piedras / 6 hierro según el nivel (la base se multiplica). Fogata: 2 troncos + 3 piedras, no se mejora.
+- Vida en el piso de abajo: paja 100, madera 250, piedra 600, metal 1000 (en los pisos de arriba, el porcentaje de su piso). Hacha o pico rompen la pieza y devuelven la mitad de su costo.
+- El cofre se sacó: se va a craftear más adelante.
 
 ## Casas de troncos y paja
 
