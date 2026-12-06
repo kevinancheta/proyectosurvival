@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"plata"
+display_name = "Plata"
+description = "Mineral de la Nieve. Un metal valioso."
+category = "material"
+tier = 1
+stack = 20
+weight = 2.0
+value = 12
+durability = 0
+repairable = false
+icon = "ore_silver"
+color = Color(0.62, 0.66, 0.72, 1)
+model = ""
+tool_id = ""
+slot = ""
+stats = {}
+legacy_names = PackedStringArray("Plata")
+blueprint = ""
+implemented = true

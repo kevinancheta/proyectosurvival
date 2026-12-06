@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"pico_piedra"
+display_name = "Pico de piedra"
+description = "Rompe rocas y saca mineral de cobre, estaño y carbón."
+category = "herramienta"
+tier = 1
+stack = 1
+weight = 3.0
+value = 12
+durability = 60
+repairable = true
+icon = "pickaxe"
+color = Color(0.6, 0.62, 0.66, 1)
+model = ""
+tool_id = "pickaxe"
+slot = ""
+stats = {"vel": 1.0, "dano": 7, "efi": 1.0}
+legacy_names = PackedStringArray()
+blueprint = ""
+implemented = true

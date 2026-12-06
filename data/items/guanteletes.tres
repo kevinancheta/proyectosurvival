@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"guanteletes"
+display_name = "Guanteletes"
+description = "Protegen manos y muñecas."
+category = "armadura"
+tier = 4
+stack = 1
+weight = 1.5
+value = 135
+durability = 350
+repairable = true
+icon = ""
+color = Color(0.5, 0.52, 0.56, 1)
+model = ""
+tool_id = ""
+slot = "manos"
+stats = {"cort": 18, "cont": 12, "perf": 14, "pen": 2}
+legacy_names = PackedStringArray()
+blueprint = "Plano: armaduras de placas"
+implemented = false

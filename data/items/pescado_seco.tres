@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"pescado_seco"
+display_name = "Pescado seco"
+description = "Conserva de pescado."
+category = "comida"
+tier = 2
+stack = 20
+weight = 0.3
+value = 15
+durability = 0
+repairable = false
+icon = ""
+color = Color(0.75, 0.55, 0.3, 1)
+model = ""
+tool_id = ""
+slot = ""
+stats = {"hambre": 22, "dura": 30}
+legacy_names = PackedStringArray()
+blueprint = ""
+implemented = false

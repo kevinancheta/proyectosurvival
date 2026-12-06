@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"hierro"
+display_name = "Hierro"
+description = "Mineral de la Nieve y, en poca cantidad, de la Corona. Sirve para mejorar piezas a metal."
+category = "material"
+tier = 1
+stack = 20
+weight = 2.0
+value = 4
+durability = 0
+repairable = false
+icon = "ore_iron"
+color = Color(0.4, 0.27, 0.24, 1)
+model = ""
+tool_id = ""
+slot = ""
+stats = {}
+legacy_names = PackedStringArray("Hierro")
+blueprint = ""
+implemented = true

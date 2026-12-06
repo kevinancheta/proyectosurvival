@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"palo"
+display_name = "Palo"
+description = "Se saca de arbustos y árboles finos. Sirve para las piezas de paja."
+category = "material"
+tier = 1
+stack = 40
+weight = 0.3
+value = 1
+durability = 0
+repairable = false
+icon = "stick"
+color = Color(0.62, 0.48, 0.24, 1)
+model = ""
+tool_id = ""
+slot = ""
+stats = {}
+legacy_names = PackedStringArray("Palo")
+blueprint = ""
+implemented = true

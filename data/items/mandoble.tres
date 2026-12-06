@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"mandoble"
+display_name = "Mandoble"
+description = "Espada de dos manos que barre a varios enemigos."
+category = "arma_cc"
+tier = 4
+stack = 1
+weight = 3.0
+value = 264
+durability = 520
+repairable = true
+icon = ""
+color = Color(0.7, 0.72, 0.76, 1)
+model = ""
+tool_id = "melee"
+slot = ""
+stats = {"dano": 40, "vel": 0.8, "alc": 1.4, "manos": 2}
+legacy_names = PackedStringArray()
+blueprint = "Plano: espadas de acero"
+implemented = false

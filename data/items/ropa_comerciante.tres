@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"ropa_comerciante"
+display_name = "Ropa de comerciante"
+description = "Buen paño y cinturón con hebilla."
+category = "ropa"
+tier = 3
+stack = 1
+weight = 1.2
+value = 93
+durability = 150
+repairable = true
+icon = ""
+color = Color(0.55, 0.45, 0.4, 1)
+model = ""
+tool_id = ""
+slot = "torso"
+stats = {"abrigo": 8, "estatus": 2}
+legacy_names = PackedStringArray()
+blueprint = ""
+implemented = false

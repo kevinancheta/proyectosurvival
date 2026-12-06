@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"lanzapiedras"
+display_name = "Lanzapiedras"
+description = "Versión ligera de la catapulta: dispara más rápido."
+category = "maquina"
+tier = 4
+stack = 1
+weight = 120.0
+value = 262
+durability = 400
+repairable = true
+icon = ""
+color = Color(0.5, 0.38, 0.25, 1)
+model = ""
+tool_id = ""
+slot = ""
+stats = {"tripul": 2, "dano_est": 120, "alc": 60, "cad": 12, "hp": 400}
+legacy_names = PackedStringArray()
+blueprint = "Plano: catapultas"
+implemented = false

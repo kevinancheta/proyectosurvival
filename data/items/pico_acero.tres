@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"pico_acero"
+display_name = "Pico de acero"
+description = "Atraviesa la roca; rinde mucho más mineral."
+category = "herramienta"
+tier = 4
+stack = 1
+weight = 3.5
+value = 182
+durability = 650
+repairable = true
+icon = "pickaxe"
+color = Color(0.6, 0.62, 0.66, 1)
+model = ""
+tool_id = "pickaxe"
+slot = ""
+stats = {"vel": 2.0, "dano": 16, "efi": 2.3}
+legacy_names = PackedStringArray()
+blueprint = "Plano: acero"
+implemented = false

@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"piedra"
+display_name = "Piedra"
+description = "Sale de las rocas. Sirve para mejorar piezas a piedra y para fogatas."
+category = "material"
+tier = 1
+stack = 30
+weight = 1.5
+value = 1
+durability = 0
+repairable = false
+icon = "stone"
+color = Color(0.52, 0.51, 0.5, 1)
+model = ""
+tool_id = ""
+slot = ""
+stats = {}
+legacy_names = PackedStringArray("Piedra")
+blueprint = ""
+implemented = true

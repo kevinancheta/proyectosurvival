@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"pescado_asado"
+display_name = "Pescado asado"
+description = "Ligero y nutritivo."
+category = "comida"
+tier = 1
+stack = 10
+weight = 0.3
+value = 5
+durability = 0
+repairable = false
+icon = ""
+color = Color(0.75, 0.55, 0.3, 1)
+model = ""
+tool_id = ""
+slot = ""
+stats = {"hambre": 25}
+legacy_names = PackedStringArray()
+blueprint = ""
+implemented = false

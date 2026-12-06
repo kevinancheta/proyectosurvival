@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"oro"
+display_name = "Oro"
+description = "Mineral de las Baldías. Muy valioso."
+category = "material"
+tier = 1
+stack = 20
+weight = 2.0
+value = 25
+durability = 0
+repairable = false
+icon = "ore_gold"
+color = Color(0.72, 0.58, 0.2, 1)
+model = ""
+tool_id = ""
+slot = ""
+stats = {}
+legacy_names = PackedStringArray("Oro")
+blueprint = ""
+implemented = true

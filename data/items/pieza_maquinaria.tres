@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"pieza_maquinaria"
+display_name = "Pieza de maquinaria"
+description = "Se fabrica: yunque."
+category = "material"
+tier = 4
+stack = 20
+weight = 3.0
+value = 57
+durability = 0
+repairable = false
+icon = ""
+color = Color(0.55, 0.57, 0.6, 1)
+model = ""
+tool_id = ""
+slot = ""
+stats = {}
+legacy_names = PackedStringArray()
+blueprint = ""
+implemented = false

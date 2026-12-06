@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"ganzua"
+display_name = "Ganzúa"
+description = "Abre cerraduras ajenas despacio (mantené E). Se puede romper."
+category = "herramienta"
+tier = 3
+stack = 5
+weight = 0.1
+value = 19
+durability = 1
+repairable = true
+icon = "lockpick"
+color = Color(0.55, 0.55, 0.58, 1)
+model = ""
+tool_id = "lockpick"
+slot = ""
+stats = {"tiempo_cerradura": 15}
+legacy_names = PackedStringArray()
+blueprint = "Plano: cerrajería"
+implemented = true

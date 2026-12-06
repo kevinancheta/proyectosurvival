@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"gallinero"
+display_name = "Gallinero"
+description = "Produce huevos."
+category = "agricultura"
+tier = 2
+stack = 1
+weight = 30.0
+value = 68
+durability = 0
+repairable = false
+icon = ""
+color = Color(0.7, 0.65, 0.3, 1)
+model = ""
+tool_id = ""
+slot = ""
+stats = {"animales": 6, "huevos": 1}
+legacy_names = PackedStringArray()
+blueprint = ""
+implemented = false

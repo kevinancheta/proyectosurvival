@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"hacha_mano"
+display_name = "Hacha de mano"
+description = "Liviana: se usa con una mano y sirve para leña y palos."
+category = "herramienta"
+tier = 1
+stack = 1
+weight = 1.2
+value = 8
+durability = 35
+repairable = true
+icon = "axe"
+color = Color(0.6, 0.62, 0.66, 1)
+model = ""
+tool_id = "axe"
+slot = ""
+stats = {"vel": 1.2, "dano": 6, "efi": 0.7}
+legacy_names = PackedStringArray()
+blueprint = ""
+implemented = true

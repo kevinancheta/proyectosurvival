@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"moneda"
+display_name = "Moneda"
+description = "Moneda de cobre acuñada por el reino. Sirve para alquilar casas y comerciar."
+category = "moneda"
+tier = 1
+stack = 100
+weight = 0.01
+value = 1
+durability = 0
+repairable = false
+icon = "coin"
+color = Color(0.85, 0.72, 0.25, 1)
+model = ""
+tool_id = ""
+slot = ""
+stats = {}
+legacy_names = PackedStringArray()
+blueprint = ""
+implemented = true

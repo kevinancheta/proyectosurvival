@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"punta_metal"
+display_name = "Punta metálica"
+description = "Se fabrica: yunque."
+category = "material"
+tier = 3
+stack = 100
+weight = 0.1
+value = 4
+durability = 0
+repairable = false
+icon = ""
+color = Color(0.55, 0.57, 0.6, 1)
+model = ""
+tool_id = ""
+slot = ""
+stats = {}
+legacy_names = PackedStringArray()
+blueprint = ""
+implemented = false

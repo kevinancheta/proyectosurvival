@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"herramientas_herreria"
+display_name = "Martillo de herrero"
+description = "El martillo de la fragua: sin él no se forja."
+category = "herramienta"
+tier = 3
+stack = 1
+weight = 2.5
+value = 39
+durability = 400
+repairable = true
+icon = ""
+color = Color(0.6, 0.62, 0.66, 1)
+model = ""
+tool_id = "smith_hammer"
+slot = ""
+stats = {"efi": 1.0}
+legacy_names = PackedStringArray()
+blueprint = ""
+implemented = false

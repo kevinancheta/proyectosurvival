@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"hacha_acero"
+display_name = "Hacha de acero"
+description = "La mejor hacha de trabajo."
+category = "herramienta"
+tier = 4
+stack = 1
+weight = 3.0
+value = 128
+durability = 600
+repairable = true
+icon = "axe"
+color = Color(0.6, 0.62, 0.66, 1)
+model = ""
+tool_id = "axe"
+slot = ""
+stats = {"vel": 1.8, "dano": 18, "efi": 2.2}
+legacy_names = PackedStringArray()
+blueprint = "Plano: acero"
+implemented = false

@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"martillo_construccion"
+display_name = "Martillo de construcción"
+description = "Coloca, mejora y repara piezas de construcción."
+category = "herramienta"
+tier = 1
+stack = 1
+weight = 2.0
+value = 11
+durability = 300
+repairable = true
+icon = "hammer"
+color = Color(0.6, 0.62, 0.66, 1)
+model = ""
+tool_id = "hammer"
+slot = ""
+stats = {"vel": 1.0, "dano": 5}
+legacy_names = PackedStringArray()
+blueprint = ""
+implemented = true
