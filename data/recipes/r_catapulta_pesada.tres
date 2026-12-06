@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/recipe_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"r_catapulta_pesada"
+result = &"catapulta_pesada"
+result_count = 1
+materials = {"tabla": 60, "cuerda": 30, "pieza_maquinaria": 6, "cuero": 8, "cadena": 2}
+station = &"taller_maquinas"
+time = 420.0
+tier = 5
+profession = "armero"
+skill_min = 0
+unlock = "plano"
+blueprint = "Plano: catapultas pesadas"
+enabled = false

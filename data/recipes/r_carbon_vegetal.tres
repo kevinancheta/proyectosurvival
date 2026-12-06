@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/recipe_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"r_carbon_vegetal"
+result = &"carbon_vegetal"
+result_count = 2
+materials = {"tronco": 2}
+station = &"fogata"
+time = 20.0
+tier = 1
+profession = ""
+skill_min = 0
+unlock = "auto"
+blueprint = ""
+enabled = false

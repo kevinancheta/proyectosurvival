@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/recipe_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"r_establo"
+result = &"establo"
+result_count = 1
+materials = {"tabla": 40, "tronco": 10, "clavo": 60, "bisagra": 4}
+station = &"carretero"
+time = 120.0
+tier = 3
+profession = "carpintero"
+skill_min = 0
+unlock = "auto"
+blueprint = ""
+enabled = false

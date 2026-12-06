@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/recipe_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"r_flecha_incendiaria"
+result = &"flecha_incendiaria"
+result_count = 4
+materials = {"flecha_madera": 4, "resina": 2, "sebo": 1}
+station = &"mesa_alquimia"
+time = 15.0
+tier = 3
+profession = "alquimista"
+skill_min = 0
+unlock = "auto"
+blueprint = ""
+enabled = false

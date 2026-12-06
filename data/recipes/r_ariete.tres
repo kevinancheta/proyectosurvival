@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/recipe_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"r_ariete"
+result = &"ariete"
+result_count = 1
+materials = {"tronco": 6, "tabla": 20, "cadena": 2, "lingote_hierro": 6, "cuero": 6}
+station = &"taller_maquinas"
+time = 240.0
+tier = 4
+profession = "armero"
+skill_min = 0
+unlock = "plano"
+blueprint = "Plano: ariete"
+enabled = false

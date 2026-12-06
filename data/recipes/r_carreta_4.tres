@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/recipe_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"r_carreta_4"
+result = &"carreta_4"
+result_count = 1
+materials = {"tabla": 30, "rueda": 4, "eje": 2, "clavo": 40, "bisagra": 2, "cuerda": 6}
+station = &"carretero"
+time = 140.0
+tier = 3
+profession = "carpintero"
+skill_min = 0
+unlock = "auto"
+blueprint = ""
+enabled = false

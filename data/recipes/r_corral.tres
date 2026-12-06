@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/recipe_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"r_corral"
+result = &"corral"
+result_count = 1
+materials = {"palo": 20, "tabla": 6, "cuerda": 6}
+station = &"establo_trabajo"
+time = 40.0
+tier = 2
+profession = "agricultor"
+skill_min = 0
+unlock = "auto"
+blueprint = ""
+enabled = false

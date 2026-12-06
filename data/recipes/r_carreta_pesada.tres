@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/recipe_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"r_carreta_pesada"
+result = &"carreta_pesada"
+result_count = 1
+materials = {"tabla": 50, "rueda": 4, "eje": 2, "lingote_hierro": 10, "clavo": 60, "cadena": 2}
+station = &"carretero"
+time = 200.0
+tier = 4
+profession = "carpintero"
+skill_min = 0
+unlock = "plano"
+blueprint = "Plano: carretas militares"
+enabled = false

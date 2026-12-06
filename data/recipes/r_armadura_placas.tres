@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/recipe_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"r_armadura_placas"
+result = &"armadura_placas"
+result_count = 1
+materials = {"pieza_armadura": 6, "lingote_acero": 4, "cuero": 4, "cadena": 1}
+station = &"mesa_armero"
+time = 300.0
+tier = 4
+profession = "armero"
+skill_min = 0
+unlock = "plano"
+blueprint = "Plano: armaduras de placas"
+enabled = false

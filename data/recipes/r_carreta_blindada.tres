@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/recipe_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"r_carreta_blindada"
+result = &"carreta_blindada"
+result_count = 1
+materials = {"tabla": 60, "rueda": 4, "eje": 2, "placa_metal": 12, "remache": 60, "cadena": 2}
+station = &"carretero"
+time = 300.0
+tier = 5
+profession = "armero"
+skill_min = 0
+unlock = "plano"
+blueprint = "Plano: carretas militares"
+enabled = false

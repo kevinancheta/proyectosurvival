@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/recipe_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"r_carne_asada"
+result = &"carne_asada"
+result_count = 1
+materials = {"carne_cruda": 1}
+station = &"fogata"
+time = 20.0
+tier = 1
+profession = "cocinero"
+skill_min = 0
+unlock = "auto"
+blueprint = ""
+enabled = false

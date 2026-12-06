@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/recipe_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"r_abrigo_piel"
+result = &"abrigo_piel"
+result_count = 1
+materials = {"piel": 6, "hilo": 4, "sebo": 1}
+station = &"mesa_sastre"
+time = 60.0
+tier = 2
+profession = "curtidor"
+skill_min = 0
+unlock = "auto"
+blueprint = ""
+enabled = false
