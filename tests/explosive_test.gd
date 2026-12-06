@@ -85,7 +85,17 @@ func _init() -> void:
 	e6.interact(player)
 	check(inv.get_count("Barril de pólvora") == before + 1, "con E se apaga la mecha y se recupera el barril")
 
-	# Poner con G: sin mirar nada, no pone
+	# Hay que equipar el barril para ponerlo
+	var avisos: Array = []
+	player.builder.notice.connect(func(t): avisos.append(t))
+	player.equip("axe")
+	var sin_equipar: bool = load("res://scripts/explosive.gd").try_place(player)
+	check(sin_equipar == false and avisos.back() == "Equipá el barril de pólvora para ponerlo", "sin equipar el barril no se puede poner", str(avisos))
+	player.equip("powder")
+	check(player.current_tool == "powder", "el barril se equipa desde la mochila")
+
+	# Equipado y sin apuntar a nada: no pone
+
 	var n: int = inv.get_count("Barril de pólvora")
 	var placed: bool = load("res://scripts/explosive.gd").try_place(player)
 	check(placed == false or inv.get_count("Barril de pólvora") == n - 1, "try_place no rompe sin objetivo")

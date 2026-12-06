@@ -17,9 +17,6 @@ func _init() -> void:
 	await physics_frame
 	var pm = main.property_manager
 	var player = main.get_node("Player")
-	# El juego puede arrancar con palos y troncos de prueba: la prueba parte sin esos materiales.
-	for mat in ["Palo", "Tronco"]:
-		player.inventory.remove(mat, player.inventory.get_count(mat))
 	var inv = player.inventory
 
 	check(pm.houses.size() == 7, "hay 7 casas registradas", str(pm.houses.size()))
@@ -81,7 +78,12 @@ func _init() -> void:
 	# Ganzúa: otro jugador (se simula sacándole la llave y cambiando de dueño)
 	pm.houses[0]["owner"] = "otro_jugador"
 	inv.remove(pm.key_name(0), 1)
-	check(door0.get_prompt().contains("ganzúa"), "sin llave y con ganzúa: se ofrece forzar", door0.get_prompt())
+	check(door0.get_prompt().contains("Equipá la ganzúa"), "con la ganzúa en la mochila pero sin equipar: pide equiparla", door0.get_prompt())
+	door0.interact(player)
+	check(door0._picker == null, "sin equipar la ganzúa no se puede forzar")
+	player.equip("lockpick")
+	check(player.current_tool == "lockpick", "se equipa la ganzúa desde la mochila")
+	check(door0.get_prompt().contains("Mantener: usar ganzúa"), "equipada: se ofrece forzar", door0.get_prompt())
 	door0.pick_break_chance = 0.0
 	door0.interact(player)
 	check(door0._picker != null, "empieza a forzar la cerradura")

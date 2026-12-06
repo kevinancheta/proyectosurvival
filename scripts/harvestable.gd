@@ -17,6 +17,7 @@ const POWER := {
 var kind: String = "tree"        # "tree", "rock" o "bush"
 var item_drop: String = "Tronco" # lo que suelta un árbol al caer (los finos sueltan palos)
 var stick_drops: int = 0         # palos extra al caer
+var fiber_drops: int = 0         # fibra vegetal extra (los arbustos)
 var ore_drops: int = 0           # mineral extra al romper una roca
 var ore_item: String = "Hierro"  # qué mineral es (depende del reino: hierro, plata, oro...)
 var label: String = ""           # texto al apuntarle (si está vacío se usa el de siempre)
@@ -206,6 +207,9 @@ func _cut_bush() -> void:
 	_hide_instance()
 	for i in drops:
 		_drop("Palo", global_position + Vector3(randf_range(-0.5, 0.5), 0.8 + i * 0.2, randf_range(-0.5, 0.5)),
+			Vector3(randf_range(-1.0, 1.0), 2.0, randf_range(-1.0, 1.0)))
+	for i in fiber_drops:
+		_drop("Fibra vegetal", global_position + Vector3(randf_range(-0.5, 0.5), 0.9 + i * 0.2, randf_range(-0.5, 0.5)),
 			Vector3(randf_range(-1.0, 1.0), 2.0, randf_range(-1.0, 1.0)))
 	queue_free()
 

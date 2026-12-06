@@ -1,5 +1,5 @@
 extends RefCounted
-## Fabrica las herramientas que se ven en primera persona: hacha, pico, plano y martillo.
+## Fabrica las herramientas que se ven en primera persona: hacha y pico de piedra.
 ## El origen de cada herramienta es el extremo de abajo del mango, que apunta hacia +Y.
 ## Uso: ToolFactory.make("axe") o ToolFactory.make("pickaxe").
 
@@ -11,6 +11,10 @@ const HEAD_YAW := 90.0
 
 
 static func make(tool_id: String) -> Node3D:
+	if tool_id == "powder":
+		return _make_powder()
+	if tool_id == "lockpick":
+		return _make_lockpick()
 	var root := Node3D.new()
 	root.name = tool_id
 	var mat := StandardMaterial3D.new()
@@ -18,9 +22,6 @@ static func make(tool_id: String) -> Node3D:
 	mat.vertex_color_is_srgb = true
 	mat.roughness = 1.0
 
-	if tool_id == "plan":
-		_make_plan(root, mat)
-		return root
 	_add(root, _extrude(_handle_profile(), 0.04, WOOD), mat)
 	if tool_id == "hammer":
 		_add(root, _extrude(PackedVector2Array([Vector2(-0.10, 0.36), Vector2(0.10, 0.36),
@@ -32,22 +33,98 @@ static func make(tool_id: String) -> Node3D:
 	return root
 
 
-const PAPER := Color(0.88, 0.82, 0.62)
-const INK := Color(0.20, 0.34, 0.55)
+## Barril de pólvora en la mano: un barrilito oscuro con aros y la mecha encendida.
+static func _make_powder() -> Node3D:
+	var root := Node3D.new()
+	root.name = "powder"
+	root.position = Vector3(0.0, 0.0, 0.0)
+	var body := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.10
+	cyl.bottom_radius = 0.10
+	cyl.height = 0.22
+	cyl.radial_segments = 9
+	body.mesh = cyl
+	body.position = Vector3(0.0, 0.2, 0.0)
+	body.material_override = _flat(Color(0.14, 0.12, 0.11))
+	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(body)
+	for y in [0.13, 0.27]:
+		var ring := MeshInstance3D.new()
+		var rc := CylinderMesh.new()
+		rc.top_radius = 0.108
+		rc.bottom_radius = 0.108
+		rc.height = 0.025
+		rc.radial_segments = 9
+		ring.mesh = rc
+		ring.position = Vector3(0.0, y, 0.0)
+		ring.material_override = _flat(Color(0.30, 0.30, 0.32))
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(ring)
+	var mark := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.07, 0.05, 0.006)
+	mark.mesh = bm
+	mark.position = Vector3(0.0, 0.2, 0.101)
+	mark.material_override = _flat(Color(0.62, 0.12, 0.08))
+	mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mark)
+	var fuse := MeshInstance3D.new()
+	var fc := CylinderMesh.new()
+	fc.top_radius = 0.008
+	fc.bottom_radius = 0.008
+	fc.height = 0.08
+	fuse.mesh = fc
+	fuse.position = Vector3(0.0, 0.35, 0.0)
+	fuse.material_override = _flat(Color(0.75, 0.62, 0.38))
+	fuse.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(fuse)
+	var spark := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.016
+	sm.height = 0.032
+	sm.radial_segments = 6
+	sm.rings = 3
+	spark.mesh = sm
+	spark.position = Vector3(0.0, 0.395, 0.0)
+	var smat := StandardMaterial3D.new()
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.albedo_color = Color(1.0, 0.7, 0.2)
+	spark.material_override = smat
+	spark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(spark)
+	return root
 
 
-## El plano: una tablita de madera con un papel con trazos azules (se sostiene parado, mirando al jugador).
-static func _make_plan(root: Node3D, mat: Material) -> void:
-	_add(root, _extrude(_rect(-0.17, 0.0, 0.17, 0.44), 0.02, WOOD), mat)
-	_add(root, _extrude(_rect(-0.14, 0.03, 0.14, 0.41), 0.01, PAPER), mat).position.z = 0.014
-	_add(root, _extrude(_rect(-0.10, 0.31, 0.10, 0.325), 0.006, INK), mat).position.z = 0.022
-	_add(root, _extrude(_rect(-0.10, 0.22, 0.10, 0.235), 0.006, INK), mat).position.z = 0.022
-	_add(root, _extrude(_rect(-0.10, 0.10, -0.01, 0.20), 0.006, INK), mat).position.z = 0.022
-	_add(root, _extrude(_rect(0.02, 0.10, 0.10, 0.15), 0.006, INK), mat).position.z = 0.022
+## Ganzúa en la mano: mango de madera, varilla fina con el gancho y la llave de tensión en L.
+static func _make_lockpick() -> Node3D:
+	var root := Node3D.new()
+	root.name = "lockpick"
+	var parts := [
+		[Vector3(0.0, 0.06, 0.0), Vector3(0.026, 0.12, 0.026), Color(0.46, 0.31, 0.18)],
+		[Vector3(0.0, 0.2, 0.0), Vector3(0.008, 0.2, 0.008), Color(0.72, 0.74, 0.78)],
+		[Vector3(0.012, 0.305, 0.0), Vector3(0.03, 0.008, 0.008), Color(0.72, 0.74, 0.78)],
+		[Vector3(0.026, 0.296, 0.0), Vector3(0.008, 0.024, 0.008), Color(0.72, 0.74, 0.78)],
+		[Vector3(0.05, 0.1, 0.0), Vector3(0.008, 0.16, 0.006), Color(0.6, 0.62, 0.66)],
+		[Vector3(0.07, 0.02, 0.0), Vector3(0.05, 0.008, 0.006), Color(0.6, 0.62, 0.66)],
+	]
+	for p in parts:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = p[1]
+		mi.mesh = bm
+		mi.position = p[0]
+		mi.material_override = _flat(p[2])
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+	return root
 
 
-static func _rect(x0: float, y0: float, x1: float, y1: float) -> PackedVector2Array:
-	return PackedVector2Array([Vector2(x0, y0), Vector2(x1, y0), Vector2(x1, y1), Vector2(x0, y1)])
+static func _flat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 1.0
+	return m
 
 
 static func _add(root: Node3D, mesh: Mesh, mat: Material) -> MeshInstance3D:

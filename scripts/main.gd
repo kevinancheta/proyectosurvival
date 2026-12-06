@@ -686,6 +686,7 @@ func _scatter_nature() -> void:
 		var bh = HarvestableScript.new()
 		bh.kind = "bush"
 		bh.drops = 2
+		bh.fiber_drops = 3    # fibra vegetal: para la primera cuerda
 		bh.mm = bush_mms[bk]
 		bh.index = r["index"]
 		bh.xf = bt
@@ -941,12 +942,7 @@ func _spawn_player() -> void:
 
 	add_child(_player)
 
-	# Equipo de prueba para las casas y para construir.
+	# Equipo de prueba para las casas.
 	_player.inventory.add("Moneda", 120)
 	_player.inventory.add("Ganzúa", 3)
-	_player.inventory.add("Palo", 250)
-	_player.inventory.add("Tronco", 250)
-	# Puertas y ventanas de prueba (todavía no se pueden craftear): una de cada nivel, para los marcos.
-	for leaf in ["Puerta de paja", "Puerta de madera", "Puerta de piedra", "Puerta de metal",
-			"Ventana de paja", "Ventana de madera", "Ventana de piedra", "Ventana de metal"]:
-		_player.inventory.add(leaf, 1)
+	_player.inventory.add("Barril de pólvora", 3)

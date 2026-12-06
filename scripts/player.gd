@@ -1,8 +1,7 @@
 extends CharacterBody3D
 ## Jugador en primera persona. Se arma todo por código, no necesita escena propia.
 ## Controles: WASD o flechas = moverte, Shift = correr, Espacio = saltar,
-## E = usar / colocar / abrir, F = quitar o cambiar una puerta o ventana, clic izquierdo = golpear, 1 / 2 / 3 / 4 / rueda del mouse = hacha, pico, plano (construir) o martillo (mejorar),
-## Esc = soltar el mouse. Con el plano: clic derecho mantenido = menú circular, R = girar la pieza.
+## clic izquierdo = golpear, 1 / 2 / rueda del mouse = hacha o pico, Esc = soltar el mouse.
 
 signal target_changed(text: String)          # lo que estás apuntando ("" si nada)
 signal collected(item: String, amount: int)  # cuando recogés algo
@@ -12,6 +11,8 @@ const InventoryScript := preload("res://scripts/inventory.gd")
 const ToolFactory := preload("res://scripts/tool_factory.gd")
 const BuilderScript := preload("res://scripts/builder.gd")
 const ExplosiveScript := preload("res://scripts/explosive.gd")
+const ItemDB := preload("res://scripts/item_db.gd")
+const PickupScript := preload("res://scripts/pickup.gd")
 
 @export var walk_speed: float = 5.0
 @export var sprint_speed: float = 8.5
@@ -22,15 +23,12 @@ const GRAVITY := 20.0
 const REACH := 3.4              # alcance de los golpes, en metros
 const SWING_COOLDOWN := 0.55    # segundos entre golpes
 const SWING_HIT_DELAY := 0.16   # cuándo, dentro del golpe, pega de verdad
-const STEP_H_STAIRS := 1.0     # lo mismo, pero contra el costado de una escalera
-const STEP_LEAD := 0.4         # cuánto avanza el cuerpo al subir un escalón
-const STEP_H := 0.6           # escalón más alto que se sube caminando
-const TOOL_IDS := ["axe", "pickaxe", "plan", "hammer"]   # 3 = plano (construir), 4 = martillo (mejorar)
+const TOOL_IDS := ["axe", "pickaxe", "hammer", "powder", "lockpick"]   # herramientas que tienen modelo en la mano
 const TOOL_POS := Vector3(0.38, -0.58, -0.62)   # dónde se ve la herramienta (relativo a la cámara)
 const TOOL_REST := Vector3(-0.2, 0.35, 0.15)    # cómo la lleva en reposo (x = inclinación, y = giro hacia la mira, z = ladeo)
 
 var inventory = InventoryScript.new()
-var current_tool := "axe"
+var current_tool := "hand"       # sale del objeto equipado ("axe", "pickaxe"...; "hand" = manos vacías)
 var head: Node3D
 var camera: Camera3D
 var tool_pivot: Node3D
@@ -51,7 +49,7 @@ func _ready() -> void:
 	_setup_inputs()
 	# Capa 4: el jugador choca con el mundo (capa 1), pero no con los objetos sueltos (capa 2).
 	collision_layer = 4
-	collision_mask = 1 | 32 | 64   # el mundo (1), los caballos (32) y las carretas (64)
+	collision_mask = 1 | 32   # el mundo (1) y los caballos (32)
 	add_to_group("player")
 
 	var shape := CapsuleShape3D.new()
@@ -75,25 +73,24 @@ func _ready() -> void:
 
 	_build_tools()
 
+	# Mochila: lo que cambia en ella cambia la herramienta equipada; lo que no entra se tira al suelo.
+	inventory.changed.connect(_sync_tool)
+	inventory.selected_changed.connect(func(_i): _sync_tool())
+	inventory.overflow.connect(_on_overflow)
+	inventory.item_broken.connect(func(id): if builder != null: builder.notice.emit("Se rompió: %s" % ItemDB.display_name(id)))
+	# Equipo inicial: las tres herramientas de piedra, en la barra rápida
+	inventory.add("hacha_piedra")
+	inventory.add("pico_piedra")
+	inventory.add("martillo_construccion")
+	inventory.select(0)
+	_sync_tool()
+
 	floor_snap_length = 0.5
 	_spawn_position = global_position
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if builder != null and builder.wheel_open:
-		# Con el menú circular abierto la cámara queda quieta: el mouse solo elige.
-		var ev_click := event as InputEventMouseButton
-		if ev_click != null and ev_click.pressed and ev_click.button_index == MOUSE_BUTTON_LEFT:
-			builder.close_wheel(true)
-			_swing_cd = 0.4
-		elif event is InputEventKey and (event as InputEventKey).pressed and (event as InputEventKey).keycode == KEY_ESCAPE:
-			builder.close_wheel(false)
-			_swing_cd = 0.4
-		elif ev_click != null and not ev_click.pressed and ev_click.button_index == MOUSE_BUTTON_RIGHT:
-			builder.close_wheel(true)
-			_swing_cd = 0.4
-		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var motion := event as InputEventMouseMotion
 		rotate_y(-motion.relative.x * mouse_sensitivity)
@@ -104,22 +101,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		if key.pressed and not key.echo:
 			if key.keycode == KEY_ESCAPE:
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-			elif key.keycode == KEY_1:
-				equip("axe")
-			elif key.keycode == KEY_2:
-				equip("pickaxe")
-			elif key.keycode == KEY_3:
-				equip("plan")
-			elif key.keycode == KEY_4:
-				equip("hammer")
-			elif key.keycode == KEY_R and current_tool == "plan":
+			elif key.keycode >= KEY_1 and key.keycode <= KEY_6:
+				_select_slot(key.keycode - KEY_1)
+			elif key.keycode == KEY_Q and current_tool != "hammer":
+				drop_slot(inventory.selected, -1 if key.ctrl_pressed else 1)
+			elif key.keycode == KEY_Q and current_tool == "hammer":
+				builder.cycle(1)
+			elif key.keycode == KEY_R and current_tool == "hammer":
 				builder.rotate_piece()
 			elif key.keycode == KEY_E:
 				interact()
-			elif key.keycode == KEY_F:
-				interact_alt()
-			elif key.keycode == KEY_G:
-				ExplosiveScript.try_place(self)
 	elif event is InputEventMouseButton:
 		var click := event as InputEventMouseButton
 		if click.pressed:
@@ -127,19 +118,18 @@ func _unhandled_input(event: InputEvent) -> void:
 				if click.button_index == MOUSE_BUTTON_LEFT:
 					Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 					_swing_cd = 0.4  # que el clic que vuelve al juego no cuente como golpe
-			elif click.button_index == MOUSE_BUTTON_LEFT and _swing_cd <= 0.0 and mount == null:
-				# El plano y el martillo actúan con un clic (no se repiten al mantener apretado).
-				if current_tool == "plan":
-					_plan_click()
-				elif current_tool == "hammer":
-					_hammer_click()
-			elif click.button_index == MOUSE_BUTTON_RIGHT and current_tool == "plan" and mount == null:
-				builder.open_wheel()   # menú circular: se elige soltando el clic derecho
+			elif click.button_index == MOUSE_BUTTON_RIGHT and current_tool == "hammer" and mount == null:
+				_hammer_upgrade()
 			elif click.button_index == MOUSE_BUTTON_WHEEL_UP:
-				_cycle_tool(-1)
+				if current_tool == "hammer":
+					builder.cycle(-1)
+				else:
+					_cycle_tool(-1)
 			elif click.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-				_cycle_tool(1)
-
+				if current_tool == "hammer":
+					builder.cycle(1)
+				else:
+					_cycle_tool(1)
 
 
 func _physics_process(delta: float) -> void:
@@ -160,10 +150,7 @@ func _physics_process(delta: float) -> void:
 
 	velocity.x = lerpf(velocity.x, direction.x * speed, response)
 	velocity.z = lerpf(velocity.z, direction.z * speed, response)
-	var stepped := _step_up(direction * speed, delta)
 	move_and_slide()
-	if stepped > 0.0:
-		move_and_collide(Vector3.DOWN * stepped)   # baja de nuevo al piso del escalón
 
 	# Red de seguridad por si algo sale mal y te caés del mapa.
 	if global_position.y < -60.0:
@@ -174,55 +161,100 @@ func _physics_process(delta: float) -> void:
 	_update_target()
 	if _swing_cd <= 0.0 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED \
 			and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-		if current_tool == "axe" or current_tool == "pickaxe":
+		if current_tool == "hammer":
+			_hammer_click()
+		elif current_tool == "powder":
+			_use_powder()
+		elif current_tool == "axe" or current_tool == "pickaxe":
 			_start_swing()
+		else:
+			_swing_cd = 0.3     # manos vacías, ganzúa u otros objetos: no hay nada que golpear
 
 
-## Sube solo los escalones bajos (el borde de una escalera, un umbral, un cimiento poco más alto que el suelo) sin
-## tener que saltar. Los muros altos y las paredes siguen frenándote. Los costados de una escalera se suben hasta 1 m,
-## porque con las paredes pegadas el cuerpo no llega al pie de la rampa. Devuelve la altura que levantó (0 si no).
-func _step_up(wish: Vector3, delta: float) -> float:
-	if not is_on_floor() or wish.length() < 0.5:
-		return 0.0
-	var motion := wish.normalized() * maxf(wish.length() * delta, 0.12)
-	var col := KinematicCollision3D.new()
-	if not test_move(global_transform, motion, col):
-		return 0.0                            # nada lo frena
-	if col.get_normal().y > 0.6:
-		return 0.0                            # es una pendiente o un borde bajito: move_and_slide lo resuelve
-	var h := STEP_H
-	var obstacle = col.get_collider()
-	if obstacle != null and obstacle.has_meta("piece") and obstacle.get_meta("piece").id == "stairs":
-		h = STEP_H_STAIRS
-	var up := Vector3.UP * h
-	if test_move(global_transform, up):
-		return 0.0                            # hay un techo encima
-	var raised := global_transform.translated(up)
-	if test_move(raised, motion):
-		return 0.0                            # a esa altura sigue trabado: es una pared
-	# El cuerpo tiene que quedar con el centro ya sobre el escalón (si no, resbala de vuelta por el canto).
-	var lead := wish.normalized() * STEP_LEAD
-	if test_move(raised, lead):
-		lead = motion
-	if not test_move(raised.translated(lead), Vector3.DOWN * (h + 0.05)):
-		return 0.0                            # del otro lado no hay piso donde apoyarse
-	global_position += up + lead
-	return h
+## Lo llaman los objetos sueltos cuando los recogés. Lo que no entra en la mochila se tira al suelo.
+func collect(item: String, amount: int = 1, quality: int = 1, durability: float = -2.0) -> void:
+	var left := inventory.add(item, amount, quality, durability)
+	if amount - left > 0:
+		collected.emit(ItemDB.display_name(item), amount - left)
+	if left > 0 and builder != null:
+		builder.notice.emit("Mochila llena")
 
 
-## Lo llaman los objetos sueltos cuando los recogés.
-func collect(item: String, amount: int = 1) -> void:
-	inventory.add(item, amount)
-	collected.emit(item, amount)
+# ----------------------------------------------------------- mochila: tirar
+
+## Tira lo que hay en un casillero (amount < 0 = todo): cae delante tuyo y cualquiera puede recogerlo.
+func drop_slot(index: int, amount: int = -1) -> bool:
+	var s = inventory.slot_at(index)
+	if s == null:
+		return false
+	if String(s["id"]).begins_with("Llave de la casa"):
+		if builder != null:
+			builder.notice.emit("La llave de tu casa no se puede tirar")
+		return false
+	var st := inventory.take(index, amount)
+	if st.is_empty():
+		return false
+	_spawn_drop(String(st["id"]), int(st["count"]), int(st["quality"]), float(st["dur"]))
+	return true
+
+
+func _spawn_drop(id: String, count: int, quality: int, dur: float) -> void:
+	var p = PickupScript.new()
+	p.item = id
+	p.amount = count
+	p.quality = quality
+	p.durability = dur
+	p.pickup_delay = 3.0      # tiempo para alejarse antes de que se lo vuelva a llevar
+	var parent := get_parent()
+	if parent == null:
+		return
+	parent.add_child(p)
+	var fwd := -global_transform.basis.z
+	p.global_position = global_position + Vector3(0.0, 1.3, 0.0) + fwd * 0.9
+	p.apply_central_impulse(fwd * 3.0 + Vector3.UP * 1.5)
+
+
+func _on_overflow(id: String, count: int, quality: int, dur: float) -> void:
+	_spawn_drop(id, count, quality, dur)
 
 
 # ----------------------------------------------------------- herramientas
 
+## Equipa por tipo de herramienta ("axe", "pickaxe", "lockpick"...): busca en la mochila un objeto que la habilite
+## (primero en la barra rápida) y lo elige o lo pasa a la barra.
 func equip(tool_id: String) -> void:
+	if mount != null or tool_id == current_tool:
+		return
+	for i in inventory.SLOT_COUNT:
+		var s = inventory.slot_at(i)
+		if s != null and ItemDB.tool_id_of(s["id"]) == tool_id:
+			inventory.equip(i)
+			return
+	if builder != null and tool_id in ["powder", "lockpick"]:
+		builder.notice.emit("No tenés %s" % ItemDB.tool_name(tool_id))
+
+
+## Teclas 1 a 6: elige un casillero de la barra rápida.
+func _select_slot(i: int) -> void:
 	if mount != null:
 		return
-	if tool_id == current_tool or not _tools.has(tool_id):
+	inventory.select(i)
+
+
+## Hace que la herramienta activa sea la del objeto del casillero elegido en la barra rápida.
+func _sync_tool() -> void:
+	var s: Dictionary = inventory.selected_item()
+	var id := "hand"
+	if not s.is_empty() and ItemDB.tool_id_of(s["id"]) != "":
+		id = ItemDB.tool_id_of(s["id"])
+	if mount != null:
 		return
+	if id == current_tool:
+		return
+	_apply_tool(id)
+
+
+func _apply_tool(tool_id: String) -> void:
 	current_tool = tool_id
 	_show_current_tool()
 	if _swing_tween:
@@ -237,14 +269,26 @@ func equip(tool_id: String) -> void:
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_swing_cd = 0.25
 	if builder:
-		builder.set_active(current_tool == "plan")
+		builder.set_active(current_tool == "hammer")
 	_target_text = "?"  # fuerza a actualizar el texto, que depende de la herramienta
 	tool_changed.emit(current_tool)
 
 
+## Rueda del mouse: pasa al siguiente casillero ocupado de la barra rápida.
 func _cycle_tool(step: int) -> void:
-	var i := TOOL_IDS.find(current_tool)
-	equip(TOOL_IDS[(i + step + TOOL_IDS.size()) % TOOL_IDS.size()])
+	var n: int = inventory.HOTBAR_COUNT
+	var i: int = inventory.selected
+	for k in n:
+		i = (i + step + n) % n
+		if inventory.slot_at(i) != null:
+			inventory.select(i)
+			return
+
+
+## Clic con el barril de pólvora en la mano: lo pone donde apuntás.
+func _use_powder() -> void:
+	_swing_cd = 0.9
+	ExplosiveScript.try_place(self)
 
 
 ## Activa la construcción. "world" es el nodo principal; "container" es donde cuelgan las piezas.
@@ -253,7 +297,7 @@ func setup_building(world: Node3D, container: Node3D) -> void:
 	builder.name = "Builder"
 	add_child(builder)
 	builder.setup(self, world, container)
-	builder.set_active(current_tool == "plan")
+	builder.set_active(current_tool == "hammer")
 
 
 func _show_current_tool() -> void:
@@ -279,7 +323,7 @@ func _build_tools() -> void:
 func _cast() -> Dictionary:
 	var from := camera.global_position
 	var to := from - camera.global_transform.basis.z * REACH
-	var query := PhysicsRayQueryParameters3D.create(from, to, 1 | 16 | 32 | 64, [get_rid()])
+	var query := PhysicsRayQueryParameters3D.create(from, to, 1 | 16 | 32, [get_rid()])
 	return get_world_3d().direct_space_state.intersect_ray(query)
 
 
@@ -302,7 +346,7 @@ func _target_of(c):
 	return c
 
 
-## Tecla E: colocar o abrir/cerrar una puerta o ventana, usar lo que apuntás.
+## Tecla E: abrir una puerta, usar un cofre.
 func interact() -> void:
 	if mount != null:
 		dismount()
@@ -312,25 +356,7 @@ func interact() -> void:
 		return
 	var c = _target_of(hit["collider"])
 	if c != null and c.has_method("interact"):
-		var msg = c.interact(self)
-		_target_text = "?"   # que se actualice el texto de lo que apuntás
-		if msg is String and msg != "" and builder != null:
-			builder.notice.emit(msg)
-
-
-## Tecla F: quitar la puerta o ventana colocada en un marco (abierta y sin candado) o cambiarla por una mejor.
-func interact_alt() -> void:
-	if mount != null:
-		return
-	var hit := _cast()
-	if hit.is_empty():
-		return
-	var c = _target_of(hit["collider"])
-	if c != null and c.has_method("alt_interact"):
-		var msg = c.alt_interact(self)
-		_target_text = "?"
-		if msg is String and msg != "" and builder != null:
-			builder.notice.emit(msg)
+		c.interact(self)
 
 
 func _start_swing() -> void:
@@ -345,16 +371,16 @@ func _start_swing() -> void:
 	get_tree().create_timer(SWING_HIT_DELAY).timeout.connect(_apply_hit)
 
 
-## Plano, clic izquierdo: coloca la pieza elegida (siempre de paja).
-func _plan_click() -> void:
-	if builder.try_place():
-		_start_tap_visual()
-	else:
-		_swing_cd = 0.3
-
-
-## Martillo, clic izquierdo: mejora la pieza que apuntás al siguiente nivel (es lo único que hace).
+## Martillo, clic izquierdo: coloca la pieza que elegiste (de paja).
 func _hammer_click() -> void:
+	if builder.try_place():
+		_start_swing_visual()
+	else:
+		_swing_cd = 0.4
+
+
+## Martillo, clic derecho: mejora la pieza que apuntás al siguiente nivel.
+func _hammer_upgrade() -> void:
 	var hit := _cast()
 	if hit.is_empty():
 		return
@@ -367,17 +393,6 @@ func _hammer_click() -> void:
 		_target_text = "?"   # que se actualice el texto con el nuevo nivel
 	else:
 		builder.notice.emit(problem)
-		_swing_cd = 0.4
-
-
-## Un toquecito de la herramienta (para el plano al colocar).
-func _start_tap_visual() -> void:
-	_swing_cd = 0.3
-	if _swing_tween:
-		_swing_tween.kill()
-	_swing_tween = create_tween()
-	_swing_tween.tween_property(tool_pivot, "rotation:x", TOOL_REST.x - 0.35, 0.08)
-	_swing_tween.tween_property(tool_pivot, "rotation:x", TOOL_REST.x, 0.15)
 
 
 func _start_swing_visual() -> void:
@@ -411,8 +426,7 @@ func mount_horse(horse) -> void:
 	if builder:
 		builder.set_active(false)
 	horse.set_rider(self)
-	var exit_label = horse.get("exit_text")       # la carreta dice "Bajar de la carreta"
-	_target_text = "@[E] " + (String(exit_label) if exit_label != null else "Desmontar")
+	_target_text = "@[E] Desmontar"
 	target_changed.emit(_target_text)
 
 
@@ -428,7 +442,7 @@ func dismount() -> void:
 	_col.set_deferred("disabled", false)
 	tool_pivot.visible = true
 	if builder:
-		builder.set_active(current_tool == "plan")
+		builder.set_active(current_tool == "hammer")
 	_swing_cd = 0.4
 	_target_text = "?"      # fuerza a actualizar el texto de lo que apuntás
 

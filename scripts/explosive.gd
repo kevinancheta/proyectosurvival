@@ -1,5 +1,6 @@
 extends Node3D
-## Barril de pólvora: se coloca con G mirando al lugar (junto a una puerta ajena), tiene una mecha de 6 segundos y al
+## Barril de pólvora: hay que EQUIPARLO (desde la mochila, doble clic) y hacer clic mirando al lugar (junto a una puerta
+## ajena). Tiene una mecha de 6 segundos y al
 ## explotar le hace mucho daño a las puertas cercanas (ver Door.take_explosion), empuja a quien esté cerca y revuelve
 ## los objetos sueltos. Con E se puede apagar la mecha antes del final (recuperás el barril).
 ## Las puertas de casas libres no sufren daño.
@@ -23,9 +24,12 @@ var _sparks: CPUParticles3D
 var _t := 0.0
 
 
-## Lo llama el jugador al apretar G. Devuelve true si puso el barril.
+## Lo llama el jugador al hacer clic con el barril en la mano. Devuelve true si puso el barril.
 static func try_place(player) -> bool:
 	if player.mount != null:
+		return false
+	if player.current_tool != "powder":
+		_say(player, "Equipá el barril de pólvora para ponerlo")
 		return false
 	if player.inventory.get_count(ITEM) < 1:
 		_say(player, "No tenés barriles de pólvora")

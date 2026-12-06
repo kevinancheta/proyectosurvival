@@ -131,6 +131,8 @@ func get_prompt(_tool_id: String = "axe") -> String:
 	if _picker != null:
 		return "Romper la puerta\n@Forzando la cerradura… %d%%" % int(_pick_t / PICK_TIME * 100.0)
 	if pl != null and pl.inventory.get_count("Ganzúa") > 0:
+		if pl.current_tool != "lockpick":
+			return "Romper la puerta\n@Equipá la ganzúa para abrir la cerradura" + state
 		return "Romper la puerta\n[E] Mantener: usar ganzúa" + state
 	return "Romper la puerta\n@Cerrada con candado" + state
 
@@ -155,8 +157,10 @@ func interact(player) -> void:
 	elif key:
 		locked = false
 		_open()
-	elif player.inventory.get_count("Ganzúa") > 0:
+	elif player.inventory.get_count("Ganzúa") > 0 and player.current_tool == "lockpick":
 		start_pick(player)
+	elif player.inventory.get_count("Ganzúa") > 0:
+		_notice(player, "Equipá la ganzúa para abrir la cerradura")
 	else:
 		_notice(player, "Está cerrada con candado")
 
@@ -348,7 +352,7 @@ func _process(delta: float) -> void:
 	var still := false
 	if not hit.is_empty():
 		still = _picker._target_of(hit["collider"]) == self
-	if not still or not Input.is_key_pressed(KEY_E):
+	if not still or not Input.is_key_pressed(KEY_E) or _picker.current_tool != "lockpick":
 		cancel_pick()
 		return
 	advance_pick(delta)
