@@ -1,0 +1,13 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/station_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"fragua"
+display_name = "Fragua"
+description = "Calienta el metal para forjarlo."
+tier = 3
+build_cost = {"ladrillo": 20, "piedra": 10, "tabla": 4}
+requires_near = PackedStringArray()
+enabled = false

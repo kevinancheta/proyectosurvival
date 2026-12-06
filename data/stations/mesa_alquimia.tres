@@ -1,0 +1,13 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/station_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"mesa_alquimia"
+display_name = "Mesa de alquimia"
+description = "Pólvora, ungüentos y remedios."
+tier = 3
+build_cost = {"tabla": 8, "lingote_cobre": 2, "arena": 6}
+requires_near = PackedStringArray()
+enabled = false

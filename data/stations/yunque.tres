@@ -1,0 +1,13 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/station_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"yunque"
+display_name = "Yunque"
+description = "Se usa junto a la fragua para forjar herramientas, armas y piezas."
+tier = 3
+build_cost = {"lingote_hierro": 8, "tronco": 2}
+requires_near = PackedStringArray("fragua")
+enabled = false

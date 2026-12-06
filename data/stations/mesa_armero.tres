@@ -1,0 +1,13 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/station_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"mesa_armero"
+display_name = "Mesa de armero"
+description = "Arma y ajusta armaduras y armas de calidad."
+tier = 3
+build_cost = {"tabla": 10, "lingote_hierro": 4, "cuero": 4}
+requires_near = PackedStringArray("yunque")
+enabled = false

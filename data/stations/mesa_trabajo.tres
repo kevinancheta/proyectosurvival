@@ -1,0 +1,13 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/station_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"mesa_trabajo"
+display_name = "Mesa de trabajo"
+description = "Carpintería básica: mangos, herramientas simples, tablas a mano."
+tier = 1
+build_cost = {"tronco": 6, "palo": 4}
+requires_near = PackedStringArray()
+enabled = false

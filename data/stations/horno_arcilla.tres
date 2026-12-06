@@ -1,0 +1,13 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/station_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"horno_arcilla"
+display_name = "Horno de arcilla"
+description = "Cuece ladrillos y funde cobre y estaño."
+tier = 2
+build_cost = {"arcilla": 15, "piedra": 10}
+requires_near = PackedStringArray()
+enabled = false

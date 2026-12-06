@@ -1,0 +1,13 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/station_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"horno_pan"
+display_name = "Horno de pan"
+description = "Hornea pan y tartas."
+tier = 2
+build_cost = {"ladrillo": 20, "arcilla": 6}
+requires_near = PackedStringArray()
+enabled = false

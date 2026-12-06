@@ -1,0 +1,13 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/station_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"carretero"
+display_name = "Taller de carretas"
+description = "Carretas, ruedas, ejes y arneses."
+tier = 3
+build_cost = {"tabla": 20, "clavo": 30, "lingote_hierro": 6}
+requires_near = PackedStringArray()
+enabled = false

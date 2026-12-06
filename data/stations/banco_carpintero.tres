@@ -1,0 +1,13 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/station_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"banco_carpintero"
+display_name = "Banco de carpintero"
+description = "Aserrar tablas, ruedas, arcos y mobiliario."
+tier = 2
+build_cost = {"tabla": 10, "clavo": 12, "tronco": 4}
+requires_near = PackedStringArray()
+enabled = false

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/station_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"horno_acero"
+display_name = "Horno de acero"
+description = "Convierte lingotes de hierro en acero (crisol)."
+tier = 4
+build_cost = {"ladrillo": 40, "lingote_hierro": 10, "carbon": 12}
+requires_near = PackedStringArray()
+enabled = false
