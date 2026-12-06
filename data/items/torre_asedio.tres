@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"torre_asedio"
+display_name = "Torre de asedio"
+description = "Permite escalar murallas bajo protección."
+category = "maquina"
+tier = 5
+stack = 1
+weight = 1500.0
+value = 1450
+durability = 2000
+repairable = true
+icon = ""
+color = Color(0.5, 0.38, 0.25, 1)
+model = ""
+tool_id = ""
+slot = ""
+stats = {"tripul": 6, "dano_est": 0, "alc": 0, "cad": 0, "hp": 2000}
+legacy_names = PackedStringArray()
+blueprint = "Plano: torre de asedio"
+implemented = false

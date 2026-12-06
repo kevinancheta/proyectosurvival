@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"tabla"
+display_name = "Tabla"
+description = "Se fabrica: sierra."
+category = "material"
+tier = 1
+stack = 40
+weight = 1.5
+value = 2
+durability = 0
+repairable = false
+icon = ""
+color = Color(0.65, 0.55, 0.4, 1)
+model = ""
+tool_id = ""
+slot = ""
+stats = {}
+legacy_names = PackedStringArray()
+blueprint = ""
+implemented = false

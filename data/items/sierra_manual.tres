@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"sierra_manual"
+display_name = "Sierra manual"
+description = "Aserra tablas a mano, sin banco."
+category = "herramienta"
+tier = 3
+stack = 1
+weight = 1.5
+value = 45
+durability = 220
+repairable = true
+icon = ""
+color = Color(0.6, 0.62, 0.66, 1)
+model = ""
+tool_id = "saw"
+slot = ""
+stats = {"vel": 1.0, "efi": 1.4}
+legacy_names = PackedStringArray()
+blueprint = ""
+implemented = false

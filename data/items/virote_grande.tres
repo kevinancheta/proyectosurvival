@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"virote_grande"
+display_name = "Virotes grandes"
+description = "Munición de balista."
+category = "municion"
+tier = 4
+stack = 20
+weight = 1.5
+value = 9
+durability = 0
+repairable = false
+icon = ""
+color = Color(0.6, 0.5, 0.35, 1)
+model = ""
+tool_id = ""
+slot = ""
+stats = {"dano": 90}
+legacy_names = PackedStringArray()
+blueprint = ""
+implemented = false

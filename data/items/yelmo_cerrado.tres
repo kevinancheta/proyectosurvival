@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"yelmo_cerrado"
+display_name = "Yelmo cerrado"
+description = "Protege todo el rostro y reduce el campo de visión."
+category = "armadura"
+tier = 4
+stack = 1
+weight = 3.0
+value = 199
+durability = 500
+repairable = true
+icon = ""
+color = Color(0.5, 0.52, 0.56, 1)
+model = ""
+tool_id = ""
+slot = "cabeza"
+stats = {"cort": 42, "cont": 32, "perf": 38, "pen": 6}
+legacy_names = PackedStringArray()
+blueprint = "Plano: armaduras de placas"
+implemented = false

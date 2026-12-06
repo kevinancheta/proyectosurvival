@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"trineo"
+display_name = "Trineo"
+description = "Desliza por la nieve y el barro."
+category = "vehiculo"
+tier = 2
+stack = 1
+weight = 30.0
+value = 45
+durability = 400
+repairable = true
+icon = ""
+color = Color(0.5, 0.38, 0.25, 1)
+model = ""
+tool_id = ""
+slot = ""
+stats = {"cap": 300, "vel": 4.0, "tir": 1, "trip": 1}
+legacy_names = PackedStringArray()
+blueprint = ""
+implemented = false

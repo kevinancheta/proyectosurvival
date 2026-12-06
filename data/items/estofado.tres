@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"estofado"
+display_name = "Estofado"
+description = "Plato caliente que da energía."
+category = "comida"
+tier = 2
+stack = 5
+weight = 0.8
+value = 15
+durability = 0
+repairable = false
+icon = ""
+color = Color(0.75, 0.55, 0.3, 1)
+model = ""
+tool_id = ""
+slot = ""
+stats = {"hambre": 60, "calor": 10}
+legacy_names = PackedStringArray()
+blueprint = ""
+implemented = false

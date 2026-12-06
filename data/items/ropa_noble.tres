@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"ropa_noble"
+display_name = "Ropa de noble"
+description = "Telas finas, bordados y plata."
+category = "ropa"
+tier = 4
+stack = 1
+weight = 1.4
+value = 166
+durability = 150
+repairable = true
+icon = ""
+color = Color(0.55, 0.45, 0.4, 1)
+model = ""
+tool_id = ""
+slot = "torso"
+stats = {"abrigo": 9, "estatus": 3}
+legacy_names = PackedStringArray()
+blueprint = "Plano: sastrería noble"
+implemented = false

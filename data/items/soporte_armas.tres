@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"soporte_armas"
+display_name = "Soporte para armas"
+description = "Exhibe y guarda armas."
+category = "mobiliario"
+tier = 3
+stack = 1
+weight = 10.0
+value = 39
+durability = 0
+repairable = false
+icon = ""
+color = Color(0.55, 0.4, 0.28, 1)
+model = ""
+tool_id = ""
+slot = ""
+stats = {"casilleros": 6}
+legacy_names = PackedStringArray()
+blueprint = ""
+implemented = false
