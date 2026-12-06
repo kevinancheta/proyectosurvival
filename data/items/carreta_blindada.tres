@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"carreta_blindada"
+display_name = "Carreta blindada"
+description = "Cubierta de placas: resiste flechas y fuego."
+category = "vehiculo"
+tier = 5
+stack = 1
+weight = 450.0
+value = 1011
+durability = 1000
+repairable = true
+icon = ""
+color = Color(0.5, 0.38, 0.25, 1)
+model = ""
+tool_id = ""
+slot = ""
+stats = {"cap": 1500, "vel": 3.0, "tir": 4, "trip": 3}
+legacy_names = PackedStringArray()
+blueprint = "Plano: carretas militares"
+implemented = false

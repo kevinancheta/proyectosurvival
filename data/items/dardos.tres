@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"dardos"
+display_name = "Dardos"
+description = "Pequeños y rápidos."
+category = "arma_dist"
+tier = 2
+stack = 20
+weight = 0.1
+value = 2
+durability = 20
+repairable = true
+icon = ""
+color = Color(0.55, 0.4, 0.25, 1)
+model = ""
+tool_id = "ranged"
+slot = ""
+stats = {"dano": 6, "alc": 18, "vel": 1.5, "muni": "(se recogen)"}
+legacy_names = PackedStringArray()
+blueprint = ""
+implemented = false

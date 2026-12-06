@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"capa"
+display_name = "Capa"
+description = "Capa larga con broche."
+category = "ropa"
+tier = 2
+stack = 1
+weight = 1.0
+value = 48
+durability = 150
+repairable = true
+icon = ""
+color = Color(0.55, 0.45, 0.4, 1)
+model = ""
+tool_id = ""
+slot = "espalda"
+stats = {"abrigo": 10, "estatus": 2}
+legacy_names = PackedStringArray()
+blueprint = ""
+implemented = false

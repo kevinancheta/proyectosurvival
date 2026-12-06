@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"escudo_hierro"
+display_name = "Escudo de hierro"
+description = "Pesado, aguanta mazazos."
+category = "escudo"
+tier = 3
+stack = 1
+weight = 6.0
+value = 175
+durability = 380
+repairable = true
+icon = ""
+color = Color(0.55, 0.42, 0.28, 1)
+model = ""
+tool_id = ""
+slot = "escudo"
+stats = {"bloq": 85}
+legacy_names = PackedStringArray()
+blueprint = ""
+implemented = false

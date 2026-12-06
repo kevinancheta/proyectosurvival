@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"alabarda"
+display_name = "Alabarda"
+description = "Hacha, punta y gancho en una sola arma."
+category = "arma_cc"
+tier = 4
+stack = 1
+weight = 3.5
+value = 135
+durability = 400
+repairable = true
+icon = ""
+color = Color(0.7, 0.72, 0.76, 1)
+model = ""
+tool_id = "melee"
+slot = ""
+stats = {"dano": 32, "vel": 0.9, "alc": 2.4, "manos": 2}
+legacy_names = PackedStringArray()
+blueprint = "Plano: armas de asta"
+implemented = false

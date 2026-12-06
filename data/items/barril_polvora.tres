@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"barril_polvora"
+display_name = "Barril de pólvora"
+description = "Se coloca al pie de una puerta o muro: mecha de 6 segundos y explota."
+category = "municion"
+tier = 3
+stack = 5
+weight = 10.0
+value = 308
+durability = 0
+repairable = false
+icon = ""
+color = Color(0.6, 0.5, 0.35, 1)
+model = ""
+tool_id = "powder"
+slot = ""
+stats = {"dano_puerta": 1800, "mecha": 6}
+legacy_names = PackedStringArray()
+blueprint = "Plano: pólvora"
+implemented = true

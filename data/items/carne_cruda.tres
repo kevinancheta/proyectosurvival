@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"carne_cruda"
+display_name = "Carne cruda"
+description = "Se obtiene de la caza: animales."
+category = "material"
+tier = 1
+stack = 20
+weight = 0.5
+value = 3
+durability = 0
+repairable = false
+icon = ""
+color = Color(0.6, 0.4, 0.35, 1)
+model = ""
+tool_id = ""
+slot = ""
+stats = {}
+legacy_names = PackedStringArray()
+blueprint = ""
+implemented = false

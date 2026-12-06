@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"escudo_guerra"
+display_name = "Escudo grande de guerra"
+description = "Cubre el cuerpo entero; no se puede correr con él."
+category = "escudo"
+tier = 4
+stack = 1
+weight = 9.0
+value = 352
+durability = 520
+repairable = true
+icon = ""
+color = Color(0.55, 0.42, 0.28, 1)
+model = ""
+tool_id = ""
+slot = "escudo"
+stats = {"bloq": 95}
+legacy_names = PackedStringArray()
+blueprint = "Plano: escudos de torre"
+implemented = false

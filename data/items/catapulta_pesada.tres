@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"catapulta_pesada"
+display_name = "Catapulta pesada"
+description = "Rompe murallas de piedra tras muchos impactos."
+category = "maquina"
+tier = 5
+stack = 1
+weight = 600.0
+value = 867
+durability = 1200
+repairable = true
+icon = ""
+color = Color(0.5, 0.38, 0.25, 1)
+model = ""
+tool_id = ""
+slot = ""
+stats = {"tripul": 4, "dano_est": 380, "alc": 110, "cad": 35, "hp": 1200}
+legacy_names = PackedStringArray()
+blueprint = "Plano: catapultas pesadas"
+implemented = false

@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"carreta_4"
+display_name = "Carreta de cuatro ruedas"
+description = "Dos caballos y 1200 kg."
+category = "vehiculo"
+tier = 3
+stack = 1
+weight = 120.0
+value = 347
+durability = 400
+repairable = true
+icon = ""
+color = Color(0.5, 0.38, 0.25, 1)
+model = ""
+tool_id = ""
+slot = ""
+stats = {"cap": 1200, "vel": 4.0, "tir": 2, "trip": 2}
+legacy_names = PackedStringArray()
+blueprint = ""
+implemented = false

@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"cerca"
+display_name = "Cerca"
+description = "Cierra campos y corrales."
+category = "agricultura"
+tier = 1
+stack = 20
+weight = 4.0
+value = 17
+durability = 80
+repairable = true
+icon = ""
+color = Color(0.7, 0.65, 0.3, 1)
+model = ""
+tool_id = ""
+slot = ""
+stats = {"hp": 80}
+legacy_names = PackedStringArray()
+blueprint = ""
+implemented = false

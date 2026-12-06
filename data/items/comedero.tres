@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"comedero"
+display_name = "Comedero"
+description = "Alimenta a los animales."
+category = "agricultura"
+tier = 2
+stack = 1
+weight = 8.0
+value = 21
+durability = 0
+repairable = false
+icon = ""
+color = Color(0.7, 0.65, 0.3, 1)
+model = ""
+tool_id = ""
+slot = ""
+stats = {"cap": 30}
+legacy_names = PackedStringArray()
+blueprint = ""
+implemented = false

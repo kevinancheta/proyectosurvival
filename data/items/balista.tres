@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"balista"
+display_name = "Balista"
+description = "Dispara virotes enormes contra tropas y torres."
+category = "maquina"
+tier = 4
+stack = 1
+weight = 150.0
+value = 342
+durability = 500
+repairable = true
+icon = ""
+color = Color(0.5, 0.38, 0.25, 1)
+model = ""
+tool_id = ""
+slot = ""
+stats = {"tripul": 2, "dano_est": 90, "alc": 120, "cad": 6, "hp": 500}
+legacy_names = PackedStringArray()
+blueprint = "Plano: balistas"
+implemented = false

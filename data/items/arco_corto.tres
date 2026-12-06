@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"arco_corto"
+display_name = "Arco corto"
+description = "Para caza y escaramuzas."
+category = "arma_dist"
+tier = 2
+stack = 1
+weight = 0.8
+value = 13
+durability = 150
+repairable = true
+icon = ""
+color = Color(0.55, 0.4, 0.25, 1)
+model = ""
+tool_id = "ranged"
+slot = ""
+stats = {"dano": 12, "alc": 45, "vel": 0.9, "muni": "Flecha"}
+legacy_names = PackedStringArray()
+blueprint = ""
+implemented = false

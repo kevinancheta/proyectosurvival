@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"carro_guerra"
+display_name = "Carro de guerra"
+description = "Rápido y con plataforma para arqueros."
+category = "vehiculo"
+tier = 4
+stack = 1
+weight = 200.0
+value = 594
+durability = 600
+repairable = true
+icon = ""
+color = Color(0.5, 0.38, 0.25, 1)
+model = ""
+tool_id = ""
+slot = ""
+stats = {"cap": 600, "vel": 6.0, "tir": 2, "trip": 3}
+legacy_names = PackedStringArray()
+blueprint = "Plano: carretas militares"
+implemented = false

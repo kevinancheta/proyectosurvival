@@ -1,0 +1,25 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/item_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"espada_corta"
+display_name = "Espada corta"
+description = "El arma estándar del soldado."
+category = "arma_cc"
+tier = 3
+stack = 1
+weight = 1.2
+value = 79
+durability = 300
+repairable = true
+icon = ""
+color = Color(0.7, 0.72, 0.76, 1)
+model = ""
+tool_id = "melee"
+slot = ""
+stats = {"dano": 18, "vel": 1.4, "alc": 0.9, "manos": 1}
+legacy_names = PackedStringArray()
+blueprint = ""
+implemented = false
