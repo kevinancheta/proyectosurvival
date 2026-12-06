@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/recipe_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"r_lanzapiedras"
+result = &"lanzapiedras"
+result_count = 1
+materials = {"tabla": 18, "cuerda": 10, "pieza_maquinaria": 2, "cuero": 3}
+station = &"taller_maquinas"
+time = 150.0
+tier = 4
+profession = "armero"
+skill_min = 0
+unlock = "plano"
+blueprint = "Plano: catapultas"
+enabled = false

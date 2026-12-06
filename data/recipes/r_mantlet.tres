@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/recipe_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"r_mantlet"
+result = &"mantlet"
+result_count = 1
+materials = {"tabla": 12, "cuero": 4, "clavo": 20, "rueda": 2}
+station = &"taller_maquinas"
+time = 90.0
+tier = 4
+profession = "armero"
+skill_min = 0
+unlock = "plano"
+blueprint = "Plano: asedio básico"
+enabled = false

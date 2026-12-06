@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/recipe_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"r_proyectil_cadena"
+result = &"proyectil_cadena"
+result_count = 1
+materials = {"cadena": 2, "lingote_hierro": 2}
+station = &"taller_maquinas"
+time = 35.0
+tier = 4
+profession = "armero"
+skill_min = 0
+unlock = "plano"
+blueprint = "Plano: proyectiles especiales"
+enabled = false

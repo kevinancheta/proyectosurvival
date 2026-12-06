@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/recipe_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"r_martillo_pesado"
+result = &"martillo_pesado"
+result_count = 1
+materials = {"lingote_acero": 4, "tabla": 2, "cuero": 1}
+station = &"yunque"
+time = 80.0
+tier = 4
+profession = "armero"
+skill_min = 0
+unlock = "plano"
+blueprint = "Plano: armas pesadas"
+enabled = false

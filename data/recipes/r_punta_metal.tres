@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/recipe_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"r_punta_metal"
+result = &"punta_metal"
+result_count = 6
+materials = {"lingote_hierro": 1}
+station = &"yunque"
+time = 10.0
+tier = 3
+profession = "herrero"
+skill_min = 0
+unlock = "auto"
+blueprint = ""
+enabled = false

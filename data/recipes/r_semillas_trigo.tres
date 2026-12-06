@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/recipe_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"r_semillas_trigo"
+result = &"semillas_trigo"
+result_count = 3
+materials = {"trigo": 1}
+station = &""
+time = 2.0
+tier = 2
+profession = "agricultor"
+skill_min = 0
+unlock = "auto"
+blueprint = ""
+enabled = false

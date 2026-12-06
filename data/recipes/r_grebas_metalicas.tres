@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/recipe_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"r_grebas_metalicas"
+result = &"grebas_metalicas"
+result_count = 1
+materials = {"pieza_armadura": 2, "cuero": 2}
+station = &"mesa_armero"
+time = 60.0
+tier = 4
+profession = "armero"
+skill_min = 0
+unlock = "plano"
+blueprint = "Plano: armaduras de placas"
+enabled = false

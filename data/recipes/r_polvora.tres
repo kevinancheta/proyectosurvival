@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/recipe_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"r_polvora"
+result = &"polvora"
+result_count = 2
+materials = {"carbon_vegetal": 3, "azufre": 2, "salitre": 3}
+station = &"mesa_alquimia"
+time = 20.0
+tier = 3
+profession = "alquimista"
+skill_min = 0
+unlock = "plano"
+blueprint = "Plano: pólvora"
+enabled = false

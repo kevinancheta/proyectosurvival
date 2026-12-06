@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/recipe_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"r_proyectil_incendiario"
+result = &"proyectil_incendiario"
+result_count = 1
+materials = {"barril": 1, "resina": 4, "sebo": 3, "tela_lino": 2}
+station = &"mesa_alquimia"
+time = 40.0
+tier = 4
+profession = "alquimista"
+skill_min = 0
+unlock = "plano"
+blueprint = "Plano: fuego de asedio"
+enabled = false
