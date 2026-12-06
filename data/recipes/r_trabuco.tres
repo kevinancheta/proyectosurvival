@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/recipe_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"r_trabuco"
+result = &"trabuco"
+result_count = 1
+materials = {"tabla": 70, "cuerda": 35, "pieza_maquinaria": 6, "cadena": 2, "bloque_piedra": 6}
+station = &"taller_maquinas"
+time = 480.0
+tier = 5
+profession = "armero"
+skill_min = 0
+unlock = "plano"
+blueprint = "Plano: trebuchet"
+enabled = false

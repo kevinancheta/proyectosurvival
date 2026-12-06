@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/recipe_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"r_torre_asedio"
+result = &"torre_asedio"
+result_count = 1
+materials = {"tabla": 120, "clavo": 200, "lingote_hierro": 20, "cuero": 20, "cuerda": 30}
+station = &"taller_maquinas"
+time = 600.0
+tier = 5
+profession = "armero"
+skill_min = 0
+unlock = "plano"
+blueprint = "Plano: torre de asedio"
+enabled = false

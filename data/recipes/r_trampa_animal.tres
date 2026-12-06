@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/crafting/recipe_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = &"r_trampa_animal"
+result = &"trampa_animal"
+result_count = 1
+materials = {"palo": 4, "cuerda": 2, "hueso": 1}
+station = &""
+time = 12.0
+tier = 2
+profession = ""
+skill_min = 0
+unlock = "auto"
+blueprint = ""
+enabled = false
